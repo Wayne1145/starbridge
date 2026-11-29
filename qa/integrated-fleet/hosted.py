@@ -18,6 +18,8 @@ from audit import audit
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / 'qa/linux-fleet'))
+sys.path.insert(0, str(ROOT / 'qa'))
+from evidence_archive import ensure as ensure_archived
 from prepare import prepare_installation
 from runtime import command, hosted_only, sha
 
@@ -29,7 +31,7 @@ OPTIONS = ('version:3465\nlang:zh_cn\nonboardAccessibility:false\nfullscreen:fal
 
 
 def install_hull(game):
-    if sha(HULL_ARCHIVE) != HULL_ARCHIVE_SHA256:
+    if sha(ensure_archived(HULL_ARCHIVE)) != HULL_ARCHIVE_SHA256:
         raise ValueError('The original ship archive differs from the verified LAN trial')
     inputs = game / 'inputs'
     inputs.mkdir()
