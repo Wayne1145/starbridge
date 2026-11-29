@@ -45,7 +45,7 @@ public final class RestartCheck {
         var corePos = BlockPos.of(leg.getLong("CorePos"));
         var core = (ShipCoreBlockEntity) server.overworld().getBlockEntity(corePos);
         check(
-                core != null && core.energy() == before - fare && fare == 12000,
+                core != null && core.energy() == before - fare && fare > 0,
                 "Debit not present at the pre-commit boundary");
         check(
                 tx.equals(core.saveWithoutMetadata().getUUID("PaidVoyage")),

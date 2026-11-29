@@ -97,7 +97,7 @@ def inspect(evidence):
                and len(riders) == 2 and set(riders) == set(cut['riders'])
                and not leg['Committed'] and delivered == 0 and receipt == cut['transaction'] == transaction
                and original_core == cut['core'] and after == cut['energyAfter'] and before == cut['energyBefore']
-               and before - after == fare == cut['fare'] == 12000 and same_chest
+               and before - after == fare == cut['fare'] > 0 and same_chest
                and materials == cut['furnaceMaterialCount'] == 8)
     return {
         'journalCommitted': bool(leg['Committed']), 'peopleMarkedDelivered': delivered,

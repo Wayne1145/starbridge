@@ -120,7 +120,7 @@ public final class LunarTrail {
                 var core=CoreRegistry.all().stream().filter(c->c.originalRocket()!=null && OrbitModule.aboard(pilot,c)).findFirst().orElse(null);
                 if(core==null || !OrbitModule.aboard(engineer,core))return;
                 check(!engineer.hasPermissions(2) && !pilot.hasPermissions(2) && !engineer.isCreative() && !pilot.isCreative(),"Crew not ordinary survival players");
-                coreId=core.id();rocket=core.originalRocket();core.getCapability(ForgeCapabilities.ENERGY).orElseThrow(IllegalStateException::new).receiveEnergy(100000,false);
+                coreId=core.id();rocket=core.originalRocket();{ var full = core.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow(); while (full.receiveEnergy(200_000, false) > 0) { } }
                 var suits = List.of(OriginalEquipment.equip(pilot), OriginalEquipment.equip(engineer));
                 results.put("crewEquipment", suits);
                 check(suits.stream().allMatch(suit -> suit.containsKey("radiationSuit")), "This traversal requires both sealed GalaxySpace suits");

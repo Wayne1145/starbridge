@@ -134,7 +134,8 @@ public final class ShipRatings {
             while (budget > 0 && index < volume) {
                 long layer = index / ((long) width * depth), rest = index % ((long) width * depth);
                 at.set(bounds.minX() + (int) (rest % width), bounds.minY() + (int) layer, bounds.minZ() + (int) (rest / width));
-                if (!level.hasChunkAt(at)) { blocked = true; return budget; }
+                // Long hulls reach past the pilot's loaded area; load the ship's own chunk instead of giving up.
+                if (!level.hasChunkAt(at)) level.getChunk(at);
                 var state = level.getBlockState(at);
                 index++;
                 budget--;
