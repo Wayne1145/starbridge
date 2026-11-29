@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / 'qa/linux-fleet'))
 sys.path.insert(0, str(ROOT / 'qa/remote-ui'))
 sys.path.insert(0, str(ROOT / 'qa/survival-expedition'))
 from inspect_checkpoint import ROLES, read_nbt
-from continuation import ARCHIVES, CAMP_RUN, SURFACE_CAMP, choose_yard_parent, fetch_checkpoint
+from continuation import ARCHIVES, CAMP_RUN, SURFACE_CAMP, choose_yard_parent, ensure_archived, fetch_checkpoint
 from continuation import NETHER_EXIT
 from yard import REGION, count_potion, count_variant, has_arc_control_feed, has_arc_hatches, has_pressed_tin, has_titanium_ore, inspect_yard
 from prepare import FORGE, MC, hosted_only, prepare_installation
@@ -195,7 +195,7 @@ def configure(root, fixture, api):
 
 def terminal_orders():
     archive, digest = ARCHIVES[SURFACE_CAMP]
-    if 'sha256:' + sha(archive) != digest:
+    if 'sha256:' + sha(ensure_archived(archive)) != digest:
         raise ValueError('Archived survival camp differs from its recorded digest')
     next_orders = {
         'OrbitCaptain': ['walk -88 64 -21', 'stand -88 64 -18', 'open minecraft:chest', 'close'],
