@@ -130,7 +130,8 @@
   "orbit.starbridge.fault": "推进故障！推力减半，需要船员手持两个铁锭右键飞船核心修复。",
   "orbit.starbridge.repaired": "推进已修复，恢复全推力。",
   "orbit.starbridge.rescued": "已从求救信标救回幸存者和货物，请查看船舱里的箱子。",
-  "orbit.starbridge.emergency": "船体完整度耗尽，紧急返回出发港；着陆时照常收取票价。",
+  "orbit.starbridge.emergency": "船体完整度耗尽，舱内部分货物从破口丢失；正在紧急返回出发港，着陆时照常收取票价。",
+  "orbit.starbridge.cargo_lost": "船体破损，舱内丢失了 %s 件货物。",
   "orbit.starbridge.measuring": "正在测量船体，请稍候再起航。",
   "orbit.starbridge.capacity": "这条航线需要的驱动能量超过了核心容量。请在船上加装高级火箭的燃料罐。"
 }

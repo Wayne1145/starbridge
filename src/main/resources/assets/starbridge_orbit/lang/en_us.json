@@ -130,7 +130,8 @@
   "orbit.starbridge.fault": "Drive fault! Thrust halved until a crew member repairs it at the ship core with two iron ingots.",
   "orbit.starbridge.repaired": "Drive repaired. Full thrust restored.",
   "orbit.starbridge.rescued": "Survivors and cargo recovered from the distress beacon. Check the cabin chests.",
-  "orbit.starbridge.emergency": "Hull integrity lost. Emergency return to the port of departure; the fare is charged on landing.",
+  "orbit.starbridge.emergency": "Hull integrity lost. Part of the cabin cargo was lost through the breach; emergency return to the port of departure, and the fare is charged on landing.",
+  "orbit.starbridge.cargo_lost": "%s items of cabin cargo were lost through the hull breach.",
   "orbit.starbridge.measuring": "Measuring the hull. Wait a moment, then launch again.",
   "orbit.starbridge.capacity": "This route needs more drive energy than the core can hold. Add Advanced Rocketry fuel tanks to the ship."
 }
