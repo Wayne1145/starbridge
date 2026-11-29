@@ -25,6 +25,7 @@ final class RadarPilot {
         CYCLED,
         LOST,
         RECOVERED,
+        CHASE,
         DONE
     }
 
@@ -34,6 +35,9 @@ final class RadarPilot {
     private static final List<Object> actions = new ArrayList<>();
     private static Map<UUID, List<Integer>> painted = Map.of();
     private static boolean captured;
+    /** Client ticks spent waiting for this ship's hull model after the radar closed. */
+    private static int chaseTicks;
+    private static final int CHASE_LIMIT = 400;
 
     private static Object field(Object target, String name) throws Exception {
         var f = target.getClass().getDeclaredField(name);
@@ -89,6 +93,12 @@ final class RadarPilot {
             next(Step.FIRST);
             return false;
         }
+        if (step == Step.CHASE) {
+            if (!captured && ++chaseTicks <= CHASE_LIMIT) return false;
+            if (!captured) RemoteHomeWorld.write("chase-view.json", Map.of("hull", false, "waitedTicks", chaseTicks));
+            next(Step.DONE);
+            return true;
+        }
         if (!captured) return step == Step.DONE;
         switch (step) {
             case FIRST -> {
@@ -121,8 +131,9 @@ final class RadarPilot {
                 RemoteHomeWorld.write(
                         "radar-client.json",
                         Map.of("language", "zh_cn", "actions", actions, "frames", frames));
-                next(Step.DONE);
-                return true;
+                chaseTicks = 0;
+                next(Step.CHASE);
+                return false;
             }
             default -> {}
         }
@@ -150,7 +161,34 @@ final class RadarPilot {
         return (packed & 255) << 16 | (packed & 0xff00) | (packed >>> 16) & 255;
     }
 
+    /** The chase view once this ship's own hull model is on screen: sky, body, mesh and engine glow. */
+    @SuppressWarnings("unchecked")
+    private static void chase(Screen screen, GuiGraphics graphics) throws Exception {
+        var frame = (OrbitWire.Frame) field(screen, "frame");
+        var hull = ((Map<UUID, OrbitWire.Hull>) field(screen, "hulls")).get(frame.core());
+        if (hull == null || !((Map<UUID, ?>) field(screen, "meshes")).containsKey(frame.core())) return;
+        graphics.flush();
+        try (var image = Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())) {
+            var dir = Path.of("screenshots");
+            Files.createDirectories(dir);
+            image.writeToFile(dir.resolve("chase-view.png"));
+        }
+        var row = new LinkedHashMap<String, Object>();
+        row.put("hull", true);
+        row.put("waitedTicks", chaseTicks);
+        row.put("size", List.of(hull.width(), hull.height(), hull.depth()));
+        row.put("voxels", hull.voxels().size());
+        row.put("velocity", frame.velocity());
+        row.put("cruise", frame.cruise());
+        RemoteHomeWorld.write("chase-view.json", row);
+        captured = true;
+    }
+
     static void rendered(Screen screen, GuiGraphics graphics) throws Exception {
+        if (step == Step.CHASE && !captured) {
+            chase(screen, graphics);
+            return;
+        }
         if (captured
                 || step == Step.OPEN
                 || step == Step.DONE
