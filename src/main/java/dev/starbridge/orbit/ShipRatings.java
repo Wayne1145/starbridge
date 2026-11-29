@@ -7,6 +7,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.HashMap;
@@ -30,6 +32,11 @@ public final class ShipRatings {
     private static final ResourceLocation SEAT = new ResourceLocation("advancedrocketry", "seat");
     private static final ResourceLocation GUIDANCE = new ResourceLocation("advancedrocketry", "tile.guidancecomputer");
     private static final VsShipBackend SHIPS = new VsShipBackend();
+    /** Keeps a hull chunk loaded while it is measured; expires by itself so nothing has to release it. */
+    private static final TicketType<ChunkPos> MEASURE =
+            TicketType.create("starbridge_rating", java.util.Comparator.comparingLong(ChunkPos::toLong), 300);
+    /** A chunk that is still not loaded after this many ticks abandons the measurement. */
+    static final int WAIT_TICKS = 200;
 
     private record Measured(ShipRating rating, String dimension, StorageBounds bounds, long tick) {}
     private static final Map<UUID, Measured> RESULTS = new HashMap<>();
@@ -63,7 +70,7 @@ public final class ShipRatings {
         if (scan.volume <= SYNC_CELLS) {
             scan.advance(SYNC_CELLS);
             if (scan.done()) return Optional.of(finish(scan));
-            return Optional.empty(); // A chunk is unloaded; nothing can be measured yet.
+            // A hull chunk is not loaded; it was requested and the rest is measured over the next ticks.
         }
         SCANS.put(core.id(), scan);
         return Optional.empty();
@@ -88,8 +95,8 @@ public final class ShipRatings {
             if (scan.done()) {
                 iterator.remove();
                 finish(scan);
-            } else if (scan.blocked) {
-                iterator.remove(); // A chunk unloaded; measure again on the next request.
+            } else if (scan.waitingSince >= 0 && scan.level.getGameTime() - scan.waitingSince > WAIT_TICKS) {
+                iterator.remove(); // The chunk never loaded; measure again on the next request.
             }
         }
     }
@@ -119,7 +126,10 @@ public final class ShipRatings {
         final long volume;
         long index;
         int hull, engines, tanks, seats;
-        boolean guidance, blocked;
+        boolean guidance;
+        /** Game time a requested chunk started loading, or -1 while scanning. */
+        long waitingSince = -1;
+        private long requested = Long.MIN_VALUE;
 
         Scan(ShipCoreBlockEntity core, ServerLevel level, StorageBounds bounds) {
             this.core = core;
@@ -134,8 +144,18 @@ public final class ShipRatings {
             while (budget > 0 && index < volume) {
                 long layer = index / ((long) width * depth), rest = index % ((long) width * depth);
                 at.set(bounds.minX() + (int) (rest % width), bounds.minY() + (int) layer, bounds.minZ() + (int) (rest / width));
-                // Long hulls reach past the pilot's loaded area; load the ship's own chunk instead of giving up.
-                if (!level.hasChunkAt(at)) level.getChunk(at);
+                // Long hulls reach past the pilot's loaded area. Loading a chunk here would stall the
+                // server tick, so ask for it and resume once it is in memory.
+                if (!level.hasChunkAt(at)) {
+                    var chunk = new ChunkPos(at);
+                    if (requested != chunk.toLong()) {
+                        level.getChunkSource().addRegionTicket(MEASURE, chunk, 1, chunk);
+                        requested = chunk.toLong();
+                    }
+                    if (waitingSince < 0) waitingSince = level.getGameTime();
+                    return budget;
+                }
+                waitingSince = -1;
                 var state = level.getBlockState(at);
                 index++;
                 budget--;

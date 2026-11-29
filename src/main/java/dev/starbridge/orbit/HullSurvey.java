@@ -7,19 +7,25 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 
 /**
  * Reads the live build in bounded slices. Neither block entity nor inventory data goes over the
- * wire.
+ * wire. Each sample cell shows its highest block, which is what an outside observer sees, and
+ * cells buried inside the hull are dropped before sending.
  */
 final class HullSurvey {
-    static final int MAX_SAMPLES = 768;
+    /** Grid cells before culling; a 19 × 8 × 300 cabin samples every second block. */
+    static final int MAX_SAMPLES = 12_288;
+    /** Worst-case wire size of one voxel: three shorts, three bytes and a block id varint. */
+    static final int VOXEL_BYTES = 12;
+    private static final int BLOCKS_PER_TICK = 16_384;
     private final StorageBounds bounds;
     private final int width, height, depth, stride, columns, layers, cells;
     private final List<OrbitWire.Voxel> voxels = new ArrayList<>();
-    private int cell, offset;
+    private int cell, offset, best = -1;
 
     static void validate(StorageBounds b) {
         long w = (long) b.maxX() - b.minX() + 1,
@@ -29,16 +35,20 @@ final class HullSurvey {
             throw new IllegalArgumentException("orbit.starbridge.bounds");
     }
 
+    /** The smallest sampling step that keeps the grid within {@link #MAX_SAMPLES} cells. */
+    static int stride(int width, int height, int depth) {
+        int step = 1;
+        while ((long) ceil(width, step) * ceil(height, step) * ceil(depth, step) > MAX_SAMPLES) step++;
+        return step;
+    }
+
     HullSurvey(StorageBounds bounds) {
         validate(bounds);
         this.bounds = bounds;
         width = bounds.maxX() - bounds.minX() + 1;
         height = bounds.maxY() - bounds.minY() + 1;
         depth = bounds.maxZ() - bounds.minZ() + 1;
-        int step = 1;
-        while ((long) ceil(width, step) * ceil(height, step) * ceil(depth, step) > MAX_SAMPLES)
-            step++;
-        stride = step;
+        stride = stride(width, height, depth);
         columns = ceil(width, stride);
         layers = ceil(height, stride);
         cells = columns * layers * ceil(depth, stride);
@@ -50,7 +60,7 @@ final class HullSurvey {
 
     boolean progress(ServerLevel level) {
         var at = new BlockPos.MutableBlockPos();
-        int remaining = 4096;
+        int remaining = BLOCKS_PER_TICK;
         while (cell < cells && remaining > 0) {
             int x = cell % columns * stride,
                     y = cell / columns % layers * stride,
@@ -68,13 +78,13 @@ final class HullSurvey {
                 var state = level.getBlockState(at);
                 offset++;
                 remaining--;
-                if (!state.isAir()) {
-                    voxels.add(new OrbitWire.Voxel(x, y, z, w, h, d, Block.getId(state)));
-                    offset = volume;
-                }
+                // Offsets rise layer by layer, so the last solid block seen is the highest one.
+                if (!state.isAir()) best = Block.getId(state);
             }
             if (offset == volume) {
+                if (best >= 0) voxels.add(new OrbitWire.Voxel(x, y, z, w, h, d, best));
                 offset = 0;
+                best = -1;
                 cell++;
             }
         }
@@ -82,6 +92,25 @@ final class HullSurvey {
     }
 
     OrbitWire.Hull result(UUID ship) {
-        return new OrbitWire.Hull(ship, width, height, depth, List.copyOf(voxels));
+        return new OrbitWire.Hull(ship, width, height, depth, surface(voxels, stride));
+    }
+
+    /** Drops cells whose six neighbours are all occupied; they can never be seen. */
+    static List<OrbitWire.Voxel> surface(List<OrbitWire.Voxel> cells, int stride) {
+        var occupied = new HashSet<Long>(cells.size() * 2);
+        for (var v : cells) occupied.add(key(v.x() / stride, v.y() / stride, v.z() / stride));
+        var visible = new ArrayList<OrbitWire.Voxel>();
+        for (var v : cells) {
+            int a = v.x() / stride, b = v.y() / stride, c = v.z() / stride;
+            boolean buried = occupied.contains(key(a - 1, b, c)) && occupied.contains(key(a + 1, b, c))
+                    && occupied.contains(key(a, b - 1, c)) && occupied.contains(key(a, b + 1, c))
+                    && occupied.contains(key(a, b, c - 1)) && occupied.contains(key(a, b, c + 1));
+            if (!buried) visible.add(v);
+        }
+        return List.copyOf(visible);
+    }
+
+    private static long key(int a, int b, int c) {
+        return ((long) (a + 1) & 0x1fffff) << 42 | ((long) (b + 1) & 0x1fffff) << 21 | ((long) (c + 1) & 0x1fffff);
     }
 }

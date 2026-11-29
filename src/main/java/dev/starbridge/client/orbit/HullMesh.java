@@ -37,22 +37,33 @@ final class HullMesh implements AutoCloseable {
         var builder = new BufferBuilder(64 * 1024);
         builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
         var random = RandomSource.create(42);
+        // Cells share a sampling step; a face pressed against a neighbouring cell is never visible.
+        int step = 1;
+        var occupied = new java.util.HashSet<Long>(hull.voxels().size() * 2);
+        for (var voxel : hull.voxels()) {
+            step = Math.max(step, Math.max(voxel.width(), Math.max(voxel.height(), voxel.depth())));
+            occupied.add(key(voxel.x(), voxel.y(), voxel.z()));
+        }
         for (var voxel : hull.voxels()) {
             var state = Block.stateById(voxel.block());
             var model = game.getBlockRenderer().getBlockModel(state);
             int count = 0;
+            boolean baked = false;
             // Fully animated block entities have no baked quads. Their block particle sprite still
             // identifies their hull cell.
             for (int side = 0; side <= Direction.values().length; side++) {
                 var face = side == Direction.values().length ? null : Direction.values()[side];
                 random.setSeed(42);
-                for (var quad : model.getQuads(state, face, random, ModelData.EMPTY, null)) {
+                var quads = model.getQuads(state, face, random, ModelData.EMPTY, null);
+                baked |= !quads.isEmpty();
+                if (face != null && covered(occupied, voxel, face, step)) continue;
+                for (var quad : quads) {
                     addQuad(builder, state, voxel, quad);
                     if (++count == 48) break;
                 }
                 if (count >= 48) break;
             }
-            if (count == 0) cube(builder, voxel, model.getParticleIcon(ModelData.EMPTY));
+            if (!baked) cube(builder, voxel, model.getParticleIcon(ModelData.EMPTY), occupied, step);
         }
         var compiled = builder.endOrDiscardIfEmpty();
         if (compiled != null) {
@@ -64,6 +75,18 @@ final class HullMesh implements AutoCloseable {
                 VertexBuffer.unbind();
             }
         }
+    }
+
+    private static long key(int x, int y, int z) {
+        return ((long) x & 0x1fffff) << 42 | ((long) y & 0x1fffff) << 21 | ((long) z & 0x1fffff);
+    }
+
+    private static boolean covered(java.util.Set<Long> occupied, OrbitWire.Voxel v, Direction face, int step) {
+        int x = v.x() + (face.getStepX() > 0 ? v.width() : face.getStepX() * step);
+        int y = v.y() + (face.getStepY() > 0 ? v.height() : face.getStepY() * step);
+        int z = v.z() + (face.getStepZ() > 0 ? v.depth() : face.getStepZ() * step);
+        if (x < 0 || y < 0 || z < 0) return false;
+        return occupied.contains(key(x, y, z));
     }
 
     private static float shade(Direction face) {
@@ -112,8 +135,9 @@ final class HullMesh implements AutoCloseable {
         {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 2, 3, 1}, {4, 5, 7, 6}, {0, 4, 6, 2}, {1, 3, 7, 5}
     };
 
-    private static void cube(BufferBuilder out, OrbitWire.Voxel cell, TextureAtlasSprite sprite) {
+    private static void cube(BufferBuilder out, OrbitWire.Voxel cell, TextureAtlasSprite sprite, java.util.Set<Long> occupied, int step) {
         for (var face : Direction.values()) {
+            if (covered(occupied, cell, face, step)) continue;
             int light = (int) (255 * shade(face));
             int[] corners = FACES[face.get3DDataValue()];
             for (int n = 0; n < 4; n++) {
