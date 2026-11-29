@@ -1,11 +1,15 @@
 import unittest
 
 from trial import ROLES
-from continuation import BASELINE
+from continuation import BASELINE, ensure_archived
 from replay import evidence_folder, replay, replay_folder
 
 
 class HostedArtifactsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        ensure_archived(BASELINE)  # The baseline lives in the qa-evidence-archive release.
+
     def test_original_two_crafts_and_disjoint_players_from_closed_world(self):
         report = replay(BASELINE)
         self.assertTrue(report["completed"] and report["serverSaved"])

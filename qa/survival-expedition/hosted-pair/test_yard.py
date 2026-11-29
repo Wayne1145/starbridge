@@ -8,14 +8,14 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import trial
-from continuation import ARCHIVES, CAMP_RUN, restore_world
+from continuation import ARCHIVES, CAMP_RUN, ensure_archived, restore_world
 from replay import replay
 from yard import REGION, inspect_yard
 
 
 class YardContinuation(unittest.TestCase):
     def test_recovered_orders_preserve_every_completed_action_in_both_real_client_logs(self):
-        archive, _ = ARCHIVES[CAMP_RUN]
+        archive = ensure_archived(ARCHIVES[CAMP_RUN][0])
         report = replay(archive)
         self.assertFalse(report["completed"])
         self.assertEqual([p["cursor"] for p in report["players"].values()], [35, 14])
@@ -43,7 +43,7 @@ class YardContinuation(unittest.TestCase):
                 inspect_yard(Region(), True)
 
     def test_edited_passed_action_is_refused_before_any_world_members_are_copied(self):
-        archive, _ = ARCHIVES[CAMP_RUN]
+        archive = ensure_archived(ARCHIVES[CAMP_RUN][0])
         with ZipFile(archive) as outer, tempfile.TemporaryDirectory() as tmp:
             started = json.loads(outer.read("pair-result.json"))
             orders = trial.orders_for("yard")
