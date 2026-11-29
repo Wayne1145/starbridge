@@ -7,8 +7,9 @@ Branch `round5-polish` (`eaa0c76`) on hosted Linux runners with the full origina
 - Remote home-port map `46244627934` passed. This includes the 19 × 2 × 300 cabin, which now measures through chunk tickets instead of a blocking load, and the rendered traffic states with the new sky, bodies and hull models.
 - Lunar field `46244630817` passed: the lunar walk, native dungeon, boss, key and return aboard the same ship.
 - Neither log contains a "Can't keep up" warning.
+- Remote home-port map `46246708591` (`ea87be3`) passed and saved a chase view once the hull model arrived. The 19 × 2 × 300 cabin arrived as 5,702 surface cells and drew as one long deck. The engine glow showed while cruising, and the overlapping debris fields carried a single label. The radar frames of the earlier run were taken one to two seconds after the helm opened, before the hull survey had arrived; by the time the radar steps ended, the model was already present. [Chase view](images/home-port/chase-view.png)
 
-Not covered: frame rate on real GPUs, because the hosted client uses software rendering. The drop from about 2,000 to under 20 draw submissions per frame is counted from the code, not measured. Cargo loss on a hull breach is covered by `HullBreachTest` only; no hosted run reached zero integrity.
+Not covered: frame rate on real GPUs, because the hosted client uses software rendering. Planet lighting and the atmosphere rim were not visible, because the target was more than 6,000 units away. The engine glow sits at the hull's centre rather than its stern. The drop from about 2,000 to under 20 draw submissions per frame is counted from the code, not measured. Cargo loss on a hull breach is covered by `HullBreachTest` only; no hosted run reached zero integrity.
 
 ## 2026-11-29 · Round 4: on-the-spot ship rating, fleet energy and archived evidence
 
