@@ -191,6 +191,11 @@ public final class OrbitModule {
                 Map.entry("paused", flight.suspended));
     }
 
+    /** Energy this ship keeps locked while flying {@code from} to {@code target}, at its latest rating. */
+    public static int protectedEnergy(ShipCoreBlockEntity core, CelestialPort from, CelestialPort target) {
+        return protectedEnergy(from, target, ShipRatings.last(core).map(ShipRating::costFactor).orElse(1.0));
+    }
+
     /** Fare, return reserve and one braking run, held back for the whole flight. */
     private static int protectedEnergy(CelestialPort from, CelestialPort target, double costFactor) {
         return DriveEconomy.protectedEnergy(from.fareTo(target), target.fare(), target.key().equals("home"), costFactor);

@@ -162,7 +162,7 @@ def audit(root, world, *, require_template_timings=False, forecast_evidence=None
                 name + ' actual interaction sequence is missing or duplicated')
         pre = before['before']
         require(pre['core'] == after['core'] and pre['rocket'] == after['rocket'] and pre['owner'] == after['owner']
-                and pre['FE'] - after['FE'] == 12000 and not pre['receipt'], 'One landing fare charged to the original ship')
+                and pre['FE'] - after['FE'] == after['expectedFare'] and not pre['receipt'], 'One landing fare charged to the original ship')
         require(after['nativeShip'] in native and after['aboard'] and after['alive'] and not after['orbit'], 'Pilot aboard landed ship')
         ship = native[after['nativeShip']]
         hull = bounds(ship)

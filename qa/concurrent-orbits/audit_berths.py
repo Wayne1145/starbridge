@@ -261,7 +261,7 @@ def audit(run):
                 "Arrival, source cleanup or physical ship missing",
             )
             check(
-                before["FE"] - landed["FE"] == (28000 if n == 2 else 12000)
+                before["FE"] - landed["FE"] == landed["expectedFare"]
                 and landed["receipt"]
                 and landed["receipt"] not in tickets,
                 "Fare or receipt mismatch",

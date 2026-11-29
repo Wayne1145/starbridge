@@ -23,6 +23,8 @@ public final class ShipRatings {
     /** A rating older than this (ticks) is measured again before launch. */
     public static final long FRESH_TICKS = 1_200;
     private static final int BLOCKS_PER_TICK = 4_096;
+    /** Hulls up to this many cells (e.g. 64×32×32) are measured at once instead of over several ticks. */
+    static final int SYNC_CELLS = 65_536;
     private static final ResourceLocation MOTOR = new ResourceLocation("advancedrocketry", "rocketmotor");
     private static final ResourceLocation TANK = new ResourceLocation("advancedrocketry", "fueltank");
     private static final ResourceLocation SEAT = new ResourceLocation("advancedrocketry", "seat");
@@ -53,9 +55,25 @@ public final class ShipRatings {
     public static Optional<ShipRating> request(ShipCoreBlockEntity core) {
         var fresh = fresh(core);
         if (fresh.isPresent()) return fresh;
-        if (!SCANS.containsKey(core.id()) && core.getLevel() instanceof ServerLevel level)
-            bounds(core).ifPresent(b -> SCANS.put(core.id(), new Scan(core, level, b)));
+        if (SCANS.containsKey(core.id()) || !(core.getLevel() instanceof ServerLevel level)) return Optional.empty();
+        var bounds = bounds(core);
+        if (bounds.isEmpty()) return Optional.empty();
+        var scan = new Scan(core, level, bounds.get());
+        // Ordinary hulls are measured on the spot, so a launch or a computer order never waits.
+        if (scan.volume <= SYNC_CELLS) {
+            scan.advance(SYNC_CELLS);
+            if (scan.done()) return Optional.of(finish(scan));
+            return Optional.empty(); // A chunk is unloaded; nothing can be measured yet.
+        }
+        SCANS.put(core.id(), scan);
         return Optional.empty();
+    }
+
+    private static ShipRating finish(Scan scan) {
+        var rating = scan.rating();
+        RESULTS.put(scan.core.id(), new Measured(rating, scan.level.dimension().location().toString(), scan.bounds, scan.level.getGameTime()));
+        scan.core.applyRating(rating);
+        return rating;
     }
 
     public static boolean measuring(ShipCoreBlockEntity core) { return SCANS.containsKey(core.id()); }
@@ -69,9 +87,7 @@ public final class ShipRatings {
             budget = scan.advance(budget);
             if (scan.done()) {
                 iterator.remove();
-                var rating = scan.rating();
-                RESULTS.put(scan.core.id(), new Measured(rating, scan.level.dimension().location().toString(), scan.bounds, scan.level.getGameTime()));
-                scan.core.applyRating(rating);
+                finish(scan);
             } else if (scan.blocked) {
                 iterator.remove(); // A chunk unloaded; measure again on the next request.
             }

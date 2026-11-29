@@ -10,7 +10,8 @@ public record ShipRating(int hullBlocks, int engines, int tanks, int seats, bool
     public static final int BLOCKS_PER_ENGINE = 40;
     /** Hull blocks billed at the base fare; heavier hulls pay proportionally more. */
     public static final int BASE_HULL = 400;
-    public static final double MAX_MASS_FACTOR = 8;
+    /** Capped so any hull reaches tier-3 worlds without extra tanks; farther worlds need fuel tanks for storage. */
+    public static final double MAX_MASS_FACTOR = 4;
     public static final double EFFICIENCY_PER_TANK = 0.05, MAX_EFFICIENCY = 0.40;
     public static final double MIN_PERFORMANCE = 0.5, MAX_PERFORMANCE = 2.0;
     /** Thrust-to-weight ratio below which the helm warns that the engines limit the ship. */

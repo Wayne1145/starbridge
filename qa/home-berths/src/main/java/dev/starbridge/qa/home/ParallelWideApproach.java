@@ -222,7 +222,7 @@ final class ParallelWideApproach {
                 && copilot.gameMode.getGameModeForPlayer() == GameType.SURVIVAL, "Second pilot is ordinary survival");
         other.setOwner(copilot.getUUID());
         other.bindOriginalRocket(UUID.randomUUID());
-        other.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow().receiveEnergy(90_000, false);
+        { var full = other.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow(); while (full.receiveEnergy(200_000, false) > 0) { } } // Fill the core: drive prices scale with the hull.
         other.register();
         OrbitModule.bindCabin(other, new BlockPos(bounds.minX(), bounds.minY(), bounds.minZ()).offset(OFFSET),
                 new BlockPos(bounds.maxX(), bounds.maxY(), bounds.maxZ()).offset(OFFSET));
