@@ -671,7 +671,16 @@ public final class OrbitModule {
                             containers.add(container);
                 }
         });
-        for (var stack : table.getRandomItems(params)) {
+        var cargo = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
+        // Space supplies first (only items this server registers), then the vanilla table.
+        for (var pick : DistressCargo.pick(DistressCargo.SPACE,
+                id -> net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(new net.minecraft.resources.ResourceLocation(id)),
+                java.util.concurrent.ThreadLocalRandom.current(), DistressCargo.ROLLS)) {
+            var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(new net.minecraft.resources.ResourceLocation(pick.item()));
+            if (item != null) cargo.add(new net.minecraft.world.item.ItemStack(item, pick.count()));
+        }
+        cargo.addAll(table.getRandomItems(params));
+        for (var stack : cargo) {
             var remaining = stack;
             for (var container : containers) {
                 remaining = insert(container, remaining);

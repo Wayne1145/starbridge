@@ -14,6 +14,7 @@ final class TrafficScope {
     private static final ResourceLocation GRID = new ResourceLocation("starbridge_orbit", "textures/gui/traffic_scope.png");
     private static final int PANEL = 0xf510202e, EDGE = 0xff36596a;
     private static final int TEXT = 0xffe6f1ef, DIM = 0xff9bb1bf, SIGNAL = 0xff9bbef7, TRACKED = 0xffffc882;
+    private static final int DEBRIS = 0xffd98a5f, BEACON = 0xff83e0cb;
     private static final int LEFT = 6, TOP = 27;
     private int width, height, radius, cx, cy;
     private UUID selected;
@@ -106,6 +107,7 @@ final class TrafficScope {
         g.hLine(cx - 2, cx + 2, cy + 2, TEXT);
         g.hLine(cx - 1, cx + 1, cy, TEXT);
         g.fill(cx, cy - 2, cx + 1, cy, TEXT);
+        drawHazards(g, frame);
         Echo track = null;
         for (var echo : echoes(frame)) {
             var p = echo.bearing();
@@ -131,9 +133,35 @@ final class TrafficScope {
         }
     }
 
+    /** Debris fields as orange rings and this flight's distress beacon as a green diamond, so routes can be planned. */
+    private void drawHazards(GuiGraphics g, OrbitWire.Frame frame) {
+        var condition = frame.condition();
+        for (var hazard : condition.hazards()) {
+            var p = TrafficBearing.measure(frame.position(), frame.velocity(), frame.yaw(), hazard.center(), dev.starbridge.flight.Vec3d.ZERO, radius);
+            int x = cx + p.x(), y = cy + p.y();
+            g.renderOutline(x - 3, y - 3, 7, 7, DEBRIS);
+        }
+        if (condition.beacon() != null) {
+            var p = TrafficBearing.measure(frame.position(), frame.velocity(), frame.yaw(), condition.beacon(), dev.starbridge.flight.Vec3d.ZERO, radius);
+            int x = cx + p.x(), y = cy + p.y();
+            g.fill(x, y - 2, x + 1, y + 3, BEACON);
+            g.fill(x - 2, y, x + 3, y + 1, BEACON);
+        }
+    }
+
     void tooltip(GuiGraphics g, Font font, OrbitWire.Frame frame, int x, int y) {
         if (Math.hypot(x - cx, y - cy) > radius + 6) return;
         var hover = hit(frame, x, y);
-        if (hover != null) g.renderTooltip(font, hover.name(), x, y);
+        if (hover != null) { g.renderTooltip(font, hover.name(), x, y); return; }
+        var condition = frame.condition();
+        for (var hazard : condition.hazards()) {
+            var p = TrafficBearing.measure(frame.position(), frame.velocity(), frame.yaw(), hazard.center(), dev.starbridge.flight.Vec3d.ZERO, radius);
+            if (Math.hypot(x - (cx + p.x()), y - (cy + p.y())) <= 5) { g.renderTooltip(font, Component.translatable("orbit.starbridge.debris"), x, y); return; }
+        }
+        if (condition.beacon() != null) {
+            var p = TrafficBearing.measure(frame.position(), frame.velocity(), frame.yaw(), condition.beacon(), dev.starbridge.flight.Vec3d.ZERO, radius);
+            if (Math.hypot(x - (cx + p.x()), y - (cy + p.y())) <= 5)
+                g.renderTooltip(font, Component.translatable("orbit.starbridge.beacon", Math.round(p.range())), x, y);
+        }
     }
 }
