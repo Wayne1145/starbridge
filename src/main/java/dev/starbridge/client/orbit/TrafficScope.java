@@ -107,14 +107,16 @@ final class TrafficScope {
         g.hLine(cx - 2, cx + 2, cy + 2, TEXT);
         g.hLine(cx - 1, cx + 1, cy, TEXT);
         g.fill(cx, cy - 2, cx + 1, cy, TEXT);
-        drawHazards(g, frame);
+        g.drawManaged(() -> drawHazards(g, frame));
         Echo track = null;
-        for (var echo : echoes(frame)) {
-            var p = echo.bearing();
-            int x = cx + p.x(), y = cy + p.y();
-            g.fill(x - 1, y - 1, x + 2, y + 2, SIGNAL);
-            if (echo.contact().core().equals(selected)) track = echo;
-        }
+        for (var echo : echoes(frame)) if (echo.contact().core().equals(selected)) track = echo;
+        g.drawManaged(() -> {
+            for (var echo : echoes(frame)) {
+                var p = echo.bearing();
+                int x = cx + p.x(), y = cy + p.y();
+                g.fill(x - 1, y - 1, x + 2, y + 2, SIGNAL);
+            }
+        });
         if (track == null) {
             text(g, font, label(selected == null ? "empty" : "lost"), TOP + 7, DIM);
             if (selected != null && lastLabel != null) text(g, font, lastLabel, TOP + 18, DIM);
