@@ -1,5 +1,15 @@
 # Verification log
 
+## 2026-11-29 · Round 5: batched orbit drawing, finer hulls, hull breach cost
+
+Branch `round5-polish` (`eaa0c76`) on hosted Linux runners with the full original packs:
+
+- Remote home-port map `46244627934` passed. This includes the 19 × 2 × 300 cabin, which now measures through chunk tickets instead of a blocking load, and the rendered traffic states with the new sky, bodies and hull models.
+- Lunar field `46244630817` passed: the lunar walk, native dungeon, boss, key and return aboard the same ship.
+- Neither log contains a "Can't keep up" warning.
+
+Not covered: frame rate on real GPUs, because the hosted client uses software rendering. The drop from about 2,000 to under 20 draw submissions per frame is counted from the code, not measured. Cargo loss on a hull breach is covered by `HullBreachTest` only; no hosted run reached zero integrity.
+
 ## 2026-11-29 · Round 4: on-the-spot ship rating, fleet energy and archived evidence
 
 These runs used branch `round4-foundations` with the full original packs on hosted Linux runners.
