@@ -1,5 +1,16 @@
 # Verification log
 
+## 2026-11-29 · Round 4: on-the-spot ship rating, fleet energy and archived evidence
+
+These runs used branch `round4-foundations` with the full original packs on hosted Linux runners.
+
+- Lunar field `46217085405` (`9478611`) passed. It restored the archived lunar opening from the `qa-evidence-archive` release, walked the original Moon, verified the native dungeon interaction, boss, key and return aboard the same ship, and kept the world for a later leg. The earlier attempt `46214261939` reached the Moon and returned, but its audit compared the fare with the unrated setup value. Attempt `46216472621` failed because the archived save was no longer in git.
+- Remote home-port map `46216476703` (`a5a53de`) passed the return from the Moon to an alternate home berth and seven rendered traffic states. Attempt `46214268610` timed out because the 19 × 2 × 300 cabin reached unloaded chunks and the rating scan stayed in progress. The scan now loads the ship's own chunks.
+- Original survival pair `46219048755` (`e73d034`) passed. Attempt `46218034066` failed because the trial read an archived camp from its former path.
+- Hosted ten-player fleet `46217926848` (`9478611`) passed. Ten identities flew 100-, 200- and 300-block hulls to the original Moon, Venus and Ceres. Its 60-second measured window averaged 20.08 TPS with a 43 ms 95th-percentile tick and a 98 ms worst tick.
+
+Not covered: rendered checks of the new radar hazard markers and of the space cargo from a distress beacon. Unit tests cover the cargo picker and the fare scaling for every QA fixture hull.
+
 On November 27, 2026, a dedicated Forge server reproduced the original fuel source rejecting an empty bucket with the user’s installed JAR. With the hotfix, a simulated player collected the original bucket in survival and creative, and flowing fuel could not be collected. The same build listed the original bucket in the Starbridge creative tab and global creative search. The installed JAR now matches that build. Rendered client and JEI checks remain pending. [Fuel bucket evidence](fuel-bucket-verification.json)
 
 Ten network identities remained on the same hosted dedicated server for 120 consecutive minute samples. The moving crew occupied three prepared cabins. The slowest minute averaged 19.997 TPS, and the longest measured tick was 633 ms. All ten characters and the three chests saved normally. The 20 and 30 player endurance stages still require a host for the full continuous schedule. [Two-hour run and replay](hosted-ten-hours-verification.json)
