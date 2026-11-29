@@ -50,8 +50,13 @@ public final class FirstVisit {
         return split() ? visits[index].port.title() : "route.starbridge.moon";
     }
 
+    /** The landing fare production charges ship {@code i}: the published fare scaled by its measured hull. */
     static int fare(int i) {
-        return split() ? CelestialPort.HOME.fareTo(visits[i].port) : ConcurrentBerths.FARE;
+        int base = split() ? CelestialPort.HOME.fareTo(visits[i].port) : ConcurrentBerths.FARE;
+        var core = ConcurrentBerths.core(i);
+        double cost = core == null ? 1.0
+                : dev.starbridge.orbit.ShipRatings.last(core).map(dev.starbridge.orbit.ShipRating::costFactor).orElse(1.0);
+        return dev.starbridge.voyage.DriveEconomy.fare(base, cost);
     }
 
     static boolean allocated(Path region, int cx, int cz) throws Exception {

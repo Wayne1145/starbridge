@@ -75,7 +75,7 @@ def verify_clicks(client, server, actions):
             'key': 'orbit.starbridge.landing_low_energy', 'offset': alternate,
             'label': '着陆和返航储备不足。请在舰桥补充能源，再确认降落。',
         }, 'Low landing reserve explained in Chinese while keeping the selected berth')
-    check(server['fare'] == server['beforeFE'] - server['afterFE'] == 12000 and server['diamonds'] == 7, 'Fare and cargo')
+    check(server['fare'] == server['beforeFE'] - server['afterFE'] > 0 and server['diamonds'] == 7, 'Fare and cargo')
     check(server['ship'] > 0 and all(server[k] is True for k in ('aboard','obstructionIntact','sourceCleared')), 'Same ship settled with pilot and obstruction')
     check(math.dist(server['nativePosition'], [PORT[0] + alternate[0], PORT[1], PORT[2] + alternate[1]]) < .05, 'Physical ship position')
 

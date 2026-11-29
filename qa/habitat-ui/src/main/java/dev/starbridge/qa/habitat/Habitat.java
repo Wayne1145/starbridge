@@ -127,7 +127,7 @@ public final class Habitat {
             cells.add(block); level.setBlockAndUpdate(block,Starbridge.SHIP_CORE.get().defaultBlockState());
             var core = (ShipCoreBlockEntity) level.getBlockEntity(block);
             core.setOwner(host.getUUID()); core.register(); console = core.id();
-            core.getCapability(ForgeCapabilities.ENERGY).orElseThrow(IllegalStateException::new).receiveEnergy(180000,false);
+            { var full = core.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow(); while (full.receiveEnergy(200_000, false) > 0) { } } // Fill the core: drive prices scale with the hull.
             var ship = new VsShipBackend().assembleCabin(level,cells,block,console);
             var moved = (ShipCoreBlockEntity) level.getBlockEntity(block.offset(ship.dx(),ship.dy(),ship.dz()));
             if (moved == null || !moved.id().equals(console)) throw new IllegalStateException("Bridge did not relocate");

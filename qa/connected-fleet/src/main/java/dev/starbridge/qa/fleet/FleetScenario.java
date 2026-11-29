@@ -246,9 +246,7 @@ public final class FleetScenario {
                                 "bind", ShipCoreBlockEntity.class, BlockPos.class, BlockPos.class);
         key.setAccessible(true);
         key.invoke(null, core, start, end);
-        core.getCapability(ForgeCapabilities.ENERGY)
-                .orElseThrow(IllegalStateException::new)
-                .receiveEnergy(100000, false);
+        { var full = core.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow(); while (full.receiveEnergy(200_000, false) > 0) { } } // Fill the core: drive prices scale with the hull.
         VoyageLog.get(server)
                 .rememberHome(core.id(), new Vec3(start.getX() + 4.5, 220.5, start.getZ() + 4.5));
         var chests = new ArrayList<BlockPos>();
@@ -467,11 +465,14 @@ public final class FleetScenario {
                 "gap", localFeet.y - hit.getLocation().y, "pilotHealth", p.getHealth()));
         Fare fare = fares.get(route);
         var coreTag = ((BlockEntity) c).saveWithoutMetadata();
-        if (fare == null || fare.charge != 12000 || c.energy() != fare.before - fare.charge
+        // The landing fare scales with the measured hull; expect exactly what production charges this ship.
+        var chart = dev.starbridge.compat.galacticraft.OriginalStarMap.ports(l.getServer());
+        int expected = dev.starbridge.voyage.Voyages.fare(c, chart.get(route.equals("moon") ? "home" : "moon"), chart.get(route));
+        if (fare == null || fare.charge != expected || c.energy() != fare.before - fare.charge
                 || !coreTag.hasUUID("PaidVoyage") || !fare.leg.equals(coreTag.getUUID("PaidVoyage")))
             throw new IllegalStateException("Missing or incorrect settled fare on " + route + ": " + fare + ", energy=" + c.energy());
         flight.put(route + "Fare", Map.of("leg", fare.leg.toString(), "energyBefore", fare.before,
-                "charged", fare.charge, "balance", c.energy(), "receiptMatches", true, "pending", false));
+                "charged", fare.charge, "expected", expected, "balance", c.energy(), "receiptMatches", true, "pending", false));
         return Map.of(
                 "dimension",
                 l.dimension().location().toString(),

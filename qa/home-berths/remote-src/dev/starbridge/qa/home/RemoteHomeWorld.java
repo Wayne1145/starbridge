@@ -105,6 +105,8 @@ public final class RemoteHomeWorld {
             }
             var core = CoreRegistry.find(identity).orElse(null);
             if (core == null) return;
+            // The landing fare scales with this ship's measured hull; read it as production charges it.
+            fare = dev.starbridge.voyage.Voyages.fare(core, moon, ports.get("home"));
             if (core.getLevel() == away && OrbitModule.active(core)) {
                 if (requestDrain && !drained) {
                     var supply = core.getCapability(ForgeCapabilities.ENERGY).orElseThrow(IllegalStateException::new);
@@ -116,7 +118,13 @@ public final class RemoteHomeWorld {
                     require(!HullTransit.inProgress(server, identity) && !core.saveWithoutMetadata().hasUUID("PaidVoyage"),
                             "Refused landing kept the same orbit and did not start or debit a passage");
                     var supply = core.getCapability(ForgeCapabilities.ENERGY).orElseThrow(IllegalStateException::new);
-                    require(supply.receiveEnergy(drainedEnergy, false) == drainedEnergy, "Refill exactly the previously drained reserve");
+                    int restored = 0;
+                    while (restored < drainedEnergy) {
+                        int accepted = supply.receiveEnergy(drainedEnergy - restored, false);
+                        if (accepted <= 0) break;
+                        restored += accepted;
+                    }
+                    require(restored == drainedEnergy, "Refill exactly the previously drained reserve");
                     refilled = true;
                 }
                 var status = OrbitModule.status(core);
@@ -172,7 +180,7 @@ public final class RemoteHomeWorld {
         barrel.setItem(0, new ItemStack(Items.DIAMOND, GEMS));
         core.setOwner(pilot.getUUID());
         core.bindOriginalRocket(ROCKET);
-        core.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow().receiveEnergy(90000, false);
+        { var full = core.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow(); while (full.receiveEnergy(200_000, false) > 0) { } } // Fill the core: drive prices scale with the hull.
         core.register();
         OrbitModule.bindCabin(core, BRIDGE.offset(LEFT, -1, -1), BRIDGE.offset(RIGHT, 0, TAIL));
         identity = core.id();

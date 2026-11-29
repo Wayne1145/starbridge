@@ -70,7 +70,7 @@ def run(server, java):
         try:
             wait_for_marker(initial, marker, 900)
             mark = json.loads(marker.read_bytes())
-            if mark['process'] != initial.pid or mark['committed'] or mark['delivered'] or mark['fare'] != 12000:
+            if mark['process'] != initial.pid or mark['committed'] or mark['delivered'] or mark['fare'] <= 0:
                 raise ValueError('Server marker does not identify the expected durable passage')
             initial.kill()
             initial.wait(timeout=15)

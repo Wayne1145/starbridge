@@ -338,7 +338,7 @@ def verify(result, progress, saved, game):
                   and cargo["core"] == home["core"] and reward["quantity"] > 0, "Same original reward on the same returned ship")
         else:
             check(home["keys"] > 0,"Original key retained on the earlier key-only return")
-        check(saved["world"] == "minecraft:overworld" and home["beforeFE"]-home["afterFE"] == vessel["fare"], "Arrival in the saved overworld and paid fare")
+        check(saved["world"] == "minecraft:overworld" and home["beforeFE"]-home["afterFE"] == home["fare"], "Arrival in the saved overworld and paid fare")
         check(saved["returnedShip"]["core"] == vessel["core"] and saved["returnedShip"]["settled"], "Returned hull is present in the offline save")
 
 

@@ -16,7 +16,7 @@ from zipfile import ZipFile
 
 from trial import ARC_COIL_STAGES, ARC_HATCH_STAGES, ROLES, STAGES, TITANIUM_STAGES, WORKSHOP_SUPPLIES, YARD_STAGES, goal, orders_for, read_json, sha, terminal_guide, valid_saved_dimension
 from yard import REGION, count_potion, count_variant, has_arc_control_feed, has_arc_hatches, has_pressed_tin, has_titanium_ore, inspect_yard
-from continuation import ARCHIVES, check_member, read_nether_exit
+from continuation import ARCHIVES, check_member, ensure_archived, read_nether_exit
 from inspect_checkpoint import read_compound, region_name, sample_blocks
 from runtime import PACK
 
@@ -89,6 +89,7 @@ def evidence_folder(path):
         return
     for known, digest in ARCHIVES.values():
         if path.resolve() == known.resolve():
+            ensure_archived(path)
             require("sha256:" + sha(path) == digest, "Archived checkpoint differs from GitHub")
     reports = {
         "cloud-world.zip",
@@ -153,6 +154,7 @@ def replay_folder(evidence, previous):
     prior_crafts = {r: {} for r in ROLES}
     prior_orders = {}
     prior_trades = {}
+    prior = None
     if summary["previousRun"]:
         require(
             source is not None or previous is not None,

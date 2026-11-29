@@ -85,9 +85,7 @@ public final class RealFlight {
             core.setOwner(captain.getUUID());
             rocket = UUID.randomUUID();
             core.bindOriginalRocket(rocket);
-            core.getCapability(ForgeCapabilities.ENERGY)
-                    .orElseThrow(IllegalStateException::new)
-                    .receiveEnergy(100000, false);
+            { var full = core.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow(); while (full.receiveEnergy(200_000, false) > 0) { } } // Fill the core: drive prices scale with the hull.
             core.register();
             id = core.id();
             OrbitModule.bindCabin(core, new BlockPos(0, 128, 0), new BlockPos(4, 129, 5));
@@ -233,7 +231,11 @@ public final class RealFlight {
                         inbound = preLandingEnergy.getOrDefault("home", 0) - (int) home.get("FE");
                 out.put("outboundFareFE", outbound);
                 out.put("returnFareFE", inbound);
-                exactDebits = outbound == 12000 && inbound == 12000;
+                var chart = OriginalStarMap.ports(server);
+                int moonFare = core == null ? -1 : dev.starbridge.voyage.Voyages.fare(core, chart.get("home"), chart.get("moon"));
+                int homeFare = core == null ? -1 : dev.starbridge.voyage.Voyages.fare(core, chart.get("moon"), chart.get("home"));
+                out.put("expectedFares", List.of(moonFare, homeFare));
+                exactDebits = outbound == moonFare && inbound == homeFare;
             }
             out.put("finalCoreFE", core == null ? -1 : core.energy());
             out.put(

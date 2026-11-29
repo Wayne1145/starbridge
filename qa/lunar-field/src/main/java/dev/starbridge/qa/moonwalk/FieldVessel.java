@@ -45,7 +45,7 @@ final class FieldVessel {
         barrel.setItem(0, new ItemStack(Items.AMETHYST_SHARD, 3));
         core.setOwner(pilot.getUUID());
         core.bindOriginalRocket(ROCKET);
-        core.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow().receiveEnergy(90000, false);
+        { var full = core.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow(); while (full.receiveEnergy(200_000, false) > 0) { } } // Fill the core: drive prices scale with the hull.
         core.register();
         OrbitModule.bindCabin(core, deck.offset(-1, 0, -1), deck.offset(2, 1, 1));
         identity = core.id();
@@ -114,6 +114,9 @@ final class FieldVessel {
                 || HullTransit.inProgress(server,identity) || !HullTransit.isAboard(pilot,core)) return;
         var body = VS.inspect(home,core.getBlockPos()).orElse(null);
         if (body == null || OrbitModule.active(core)) return;
+        // The return fare scales with the measured hull, so read it the way production charges it.
+        var chart = OriginalStarMap.ports(server);
+        fare = dev.starbridge.voyage.Voyages.fare(core, chart.get("moon"), chart.get("home"));
         FieldStart.require(core.owner().equals(pilot.getUUID()) && ROCKET.equals(core.originalRocket())
                 && core.saveWithoutMetadata().hasUUID("PaidVoyage") && beforeLanding - core.energy() == fare,
                 "Returned registered ship and paid return fare");

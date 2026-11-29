@@ -65,7 +65,7 @@ public final class CreativeFlightJourney {
             setup.invoke(null, earth, pilot.getUUID());
             var core = (ShipCoreBlockEntity) earth.getBlockEntity(BRIDGE);
             bridgeId = core.id();
-            core.getCapability(ForgeCapabilities.ENERGY).orElseThrow(IllegalStateException::new).receiveEnergy(200000, false);
+            { var full = core.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow(); while (full.receiveEnergy(200_000, false) > 0) { } } // Fill the core: drive prices scale with the hull.
             for (int x = 16; x <= 22; x++) for (int z = 14; z <= 17; z++)
                 earth.setBlockAndUpdate(new BlockPos(x, 190, z), Blocks.IRON_BLOCK.defaultBlockState());
             pilot.teleportTo(earth, 19.5, 191, 16.5, 0, 7);

@@ -134,10 +134,7 @@ public final class ConcurrentBerths {
         var max = WIDE ? new BlockPos(x + WIDE_WIDTH - 1, 128 + WIDE_HEIGHT - 1, WIDE_LENGTH - 1)
                 : new BlockPos(x + 4, 129, 5);
         OrbitModule.bindCabin(core, new BlockPos(x, 128, 0), max);
-        core.getCapability(ForgeCapabilities.ENERGY)
-                .resolve()
-                .orElseThrow()
-                .receiveEnergy(100000, false);
+        { var full = core.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow(); while (full.receiveEnergy(200_000, false) > 0) { } } // Fill the core: drive prices scale with the hull.
         int diamonds = 11 + 7 * i + 2 * round;
         ((ChestBlockEntity) level.getBlockEntity(bridge.offset(2, 0, 2)))
                 .setItem(0, new ItemStack(Items.DIAMOND, diamonds));
@@ -216,6 +213,8 @@ public final class ConcurrentBerths {
         m.put("rocket", core.originalRocket());
         m.put("world", w.dimension().location().toString());
         m.put("FE", core.energy());
+        // Prices scale with the measured hull; audits compare against what production charges this ship.
+        m.put("expectedFare", FirstVisit.fare(i));
         m.put("receipt", live.hasUUID("PaidVoyage") ? live.getUUID("PaidVoyage").toString() : "");
         m.put(
                 "diamonds",

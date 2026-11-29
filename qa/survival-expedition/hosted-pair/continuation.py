@@ -10,6 +10,10 @@ import stat
 import subprocess
 from zipfile import ZipFile
 
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from evidence_archive import ensure as ensure_archived
 from inspect_checkpoint import ROLES
 from package import api
 from runtime import hosted_only, sha
@@ -89,6 +93,7 @@ ARCHIVES[SURFACE_CAMP] = (BASELINE.with_name('surface-camp-20261122.zip'),
 
 
 def restore_archive(archive, run_id, digest, root, orders):
+    ensure_archived(archive)  # The digest check below still applies to a downloaded copy.
     if 'sha256:' + sha(archive) != digest:
         raise ValueError('Pair archive differs from its GitHub digest')
     with ZipFile(archive) as z:

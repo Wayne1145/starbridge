@@ -146,7 +146,8 @@ def audit(root: Path) -> dict:
                                                'blocks': len(cells), 'blockEntities': sum('Tile' in c for c in cells)})
         checks[leg + 'Feet'] = state.get('crewAlive') is True and feet.get('pilotHealth', 0) > 0 and abs(feet.get('gap', 1)) <= .075
         checks[leg + 'Fare'] = (fare.get('receiptMatches') is True and fare.get('pending') is False
-                                and fare.get('charged') == 12000 and fare['energyBefore'] - fare['balance'] == 12000)
+                                and fare.get('charged') == fare.get('expected')
+                                and fare['energyBefore'] - fare['balance'] == fare.get('charged'))
     checks['distinctReceipts'] = flight.get('moonFare', {}).get('leg') != flight.get('homeFare', {}).get('leg')
     journal = world / 'data/starbridge_passages.dat'
     captain_file = world / 'playerdata/26b30ff7-0ad8-3061-adaf-6017614fa42b.dat'

@@ -11,6 +11,8 @@ import sys
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'remote-ui'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from evidence_archive import ensure as ensure_archived
 from package import api
 from runtime import hosted_only, sha
 
@@ -94,7 +96,7 @@ def previous(run_id, root, game):
     project = Path(__file__).resolve().parents[2]
     lock = json.loads((project/'qa/lunar-field/checkpoint.lock.json').read_bytes())
     if str(run_id) == str(lock['run']):
-        preserve = project/lock['world']; seen = project/lock['observations']
+        preserve = ensure_archived(project/lock['world']); seen = ensure_archived(project/lock['observations'])
         checked(sha(preserve)==lock['worldSha256'] and sha(seen)==lock['observationDigest'], 'Pinned original lunar expedition files')
         return restore(preserve,seen,game,run_id)
     repo = os.environ['GITHUB_REPOSITORY']; run = api(repo,'actions/runs/'+str(run_id))

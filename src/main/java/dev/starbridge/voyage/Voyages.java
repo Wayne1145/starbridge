@@ -98,6 +98,11 @@ public final class Voyages {
         OrbitModule.begin(captain, cabin, from.key(), target.key(), automatic, issuer, rating);
     }
 
+    /** The FE a landing on this route debits this ship, at its latest rating, exactly as {@link #land} charges it. */
+    public static int fare(ShipCoreBlockEntity core, CelestialPort from, CelestialPort to) {
+        return DriveEconomy.fare(from.fareTo(to), dev.starbridge.orbit.ShipRatings.last(core).map(dev.starbridge.orbit.ShipRating::costFactor).orElse(1.0));
+    }
+
     public record ApproachTarget(ServerLevel level, Vec3 home) {}
 
     public static ApproachTarget approachTarget(ShipCoreBlockEntity core, String targetKey) {

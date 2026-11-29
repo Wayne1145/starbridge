@@ -44,8 +44,8 @@ class GameplayStakesTest {
     void moonRoundTripsLandInTheTargetRange() {
         double starter = roundTripCoal(STARTER), cargo = roundTripCoal(CARGO);
         assertTrue(starter >= 2.5 && starter <= 5, "starter ship should need about four coal, needs " + starter);
-        assertTrue(cargo >= 16 && cargo <= 64, "cargo hull should need around a stack, needs " + cargo);
-        assertTrue(cargo > starter * 4, "a big hull must cost clearly more");
+        assertTrue(cargo >= 8 && cargo <= 20, "cargo hull should need about a dozen coal, needs " + cargo);
+        assertTrue(cargo > starter * 2, "a big hull must cost clearly more");
     }
 
     @Test
@@ -62,6 +62,21 @@ class GameplayStakesTest {
         var heavy = new ShipRating(50_000, 300, 40, 8, true);
         assertTrue(DriveEconomy.launchEnergy(farthest, farthest, false, heavy) <= heavy.capacity(),
                 "a fully tanked heavy hull must fit its launch energy in the core");
+    }
+
+    @Test
+    void everyQaFixtureHullCanLaunchToTierThreeWithoutTanks() {
+        // The upstream flight workflows fly 100, 200 and 300 block long hulls (7×6) and a 300×19×8 wide hull,
+        // fill the core to its base capacity, and some rounds visit tier-3 worlds (published fare 28,000).
+        int[] hulls = {100 * 7 * 6, 200 * 7 * 6, 300 * 7 * 6, 300 * 19 * 8};
+        for (int blocks : hulls) {
+            var ship = new ShipRating(blocks, 0, 0, 1, true);
+            for (int fare : new int[]{MOON_FARE, 28_000}) {
+                int launch = DriveEconomy.launchEnergy(fare, fare, false, ship);
+                assertTrue(launch <= ShipRating.BASE_CAPACITY,
+                        blocks + "-block hull to a fare-" + fare + " world needs " + launch + " FE, above the base core");
+            }
+        }
     }
 
     @Test

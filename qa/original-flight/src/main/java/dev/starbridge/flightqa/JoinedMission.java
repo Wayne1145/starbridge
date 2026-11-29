@@ -115,7 +115,7 @@ public final class JoinedMission {
                 var fuel =
                         core.getCapability(ForgeCapabilities.ENERGY)
                                 .orElseThrow(IllegalStateException::new);
-                fuel.receiveEnergy(100000, false);
+                while (fuel.receiveEnergy(200_000, false) > 0) { } // Fill the core: drive prices scale with the hull.
                 report.put("initialFE", core.energy());
                 report.put(
                         "suits",
@@ -170,7 +170,7 @@ public final class JoinedMission {
             if (phase == Phase.OUTBOUND) {
                 if (!MOON.equals(level.dimension().location().toString())
                         || !arrived(server, captain, engineer, core)) return;
-                require(beforeMoon - core.energy() == 12000, "Incorrect original Moon debit");
+                require(beforeMoon - core.energy() == fare(server, core, "home", "moon"), "Incorrect original Moon debit");
                 firstReceipt = receipt(core);
                 checkCargo(core, engineer, false);
                 report.put("moonFE", core.energy());
@@ -330,12 +330,12 @@ public final class JoinedMission {
                     && arrived(server, captain, engineer, core)) {
                 UUID paid = receipt(core);
                 require(
-                        !paid.equals(firstReceipt) && beforeHome - core.energy() == 12000,
+                        !paid.equals(firstReceipt) && beforeHome - core.energy() == fare(server, core, "moon", "home"),
                         "Return receipt or debit mismatch");
                 checkCargo(core, engineer, true);
                 require(sawDisconnect && confirmedOffline, "No real disconnect observed");
                 report.put("homeFE", core.energy());
-                report.put("outboundAndHomeFares", List.of(12000, 12000));
+                report.put("outboundAndHomeFares", List.of(fare(server, core, "home", "moon"), fare(server, core, "moon", "home")));
                 report.put("homeReceipt", paid);
                 report.put("homePosition", captain.position().toString());
                 report.put("pendingPassage", HullTransit.inProgress(server, coreId));
@@ -446,5 +446,11 @@ public final class JoinedMission {
 
     private static void require(boolean ok, String message) {
         if (!ok) throw new IllegalStateException(message);
+    }
+
+    /** The landing fare production charges this ship: the published fare scaled by its measured hull. */
+    private static int fare(net.minecraft.server.MinecraftServer server, ShipCoreBlockEntity core, String from, String to) {
+        var chart = OriginalStarMap.ports(server);
+        return dev.starbridge.voyage.Voyages.fare(core, chart.get(from), chart.get(to));
     }
 }

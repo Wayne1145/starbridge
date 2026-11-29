@@ -112,9 +112,7 @@ public final class CrewFixture {
                 p.serverLevel().getServer().overworld(), captain ? -1.5 : 1.0, 150, 2.5, 180, 25);
         if (captain) {
             core.setOwner(p.getUUID());
-            core.getCapability(ForgeCapabilities.ENERGY)
-                    .orElseThrow(IllegalStateException::new)
-                    .receiveEnergy(90000, false);
+            { var full = core.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow(); while (full.receiveEnergy(200_000, false) > 0) { } } // Fill the core: drive prices scale with the hull.
             core.register();
             OrbitModule.bindCabin(core, CORE.offset(-3, -1, -2), CORE.offset(4, 2, 4));
         } else {
@@ -160,9 +158,10 @@ public final class CrewFixture {
                 check(
                         moon.dimension() != null && "Galacticraft".equals(moon.provider()),
                         "Original moon from installed pack");
-                fare = home.fareTo(moon);
-                expectedReserve = home.requiredEnergy(moon) + OrbitalFlight.CRUISE_ALLOWANCE;
                 OrbitModule.begin(captain, core, "home", "moon", true);
+                // Prices scale with the hull measured at launch; read them as production does.
+                fare = dev.starbridge.voyage.Voyages.fare(core, home, moon);
+                expectedReserve = OrbitModule.protectedEnergy(core, home, moon);
                 begun = true;
             }
             var state = OrbitModule.status(core);
