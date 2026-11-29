@@ -193,7 +193,7 @@ def run(root, evidence, fixture, *, wide=False):
             try: process.wait(timeout=30)
             except subprocess.TimeoutExpired:
                 os.killpg(process.pid,signal.SIGKILL); process.wait(timeout=10)
-        for file in [*(game/f'home-{name}.json' for name in ('loaded','server','client')), game/'home-actions.txt', game/'landing-profile.json', game/'radar-client.json', game/'radar-server.json', *(game/'screenshots'/f'{name}.png' for name in (*FRAMES,*RADAR_FRAMES, 'energy-denial', 'landing-progress-1', 'landing-progress-2'))]:
+        for file in [*(game/f'home-{name}.json' for name in ('loaded','server','client')), game/'home-actions.txt', game/'landing-profile.json', game/'radar-client.json', game/'radar-server.json', game/'chase-view.json', *(game/'screenshots'/f'{name}.png' for name in (*FRAMES,*RADAR_FRAMES, 'energy-denial', 'landing-progress-1', 'landing-progress-2', 'chase-view'))]:
             if file.is_file(): shutil.copyfile(file,evidence/file.name)
 
 

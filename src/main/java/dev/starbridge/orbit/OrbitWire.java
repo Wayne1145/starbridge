@@ -19,8 +19,8 @@ import java.util.List;
 import java.util.UUID;
 
 public final class OrbitWire {
-    // Includes read-only crew sessions and the velocity of nearby ships.
-    private static final String VERSION = "7";
+    // 8: hull surveys carry up to 12,288 surface cells instead of 768.
+    private static final String VERSION = "8";
     private static final SimpleChannel NETWORK =
             NetworkRegistry.newSimpleChannel(
                     new ResourceLocation(Starbridge.ID, "orbital_helm"),

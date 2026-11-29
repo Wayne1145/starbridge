@@ -53,6 +53,7 @@ final class OrbitScreen extends Screen {
     private boolean radarOpen;
     private final TrafficScope radar = new TrafficScope();
     private double viewYaw, viewPitch;
+    private float plume;
     private long lastDraw;
 
     OrbitScreen(OrbitWire.Frame initial) {
@@ -421,7 +422,8 @@ final class OrbitScreen extends Screen {
         int top = 26, bottom = height - 58, cx = width / 2, cy = top + (bottom - top) * 4 / 10;
         double focal = width * .60;
         g.enableScissor(0, top, width, bottom);
-        OrbitSky.draw(g, camera, p, width, top, bottom, cx, cy, focal);
+        Vec3d velocity = previous.velocity().add(frame.velocity().subtract(previous.velocity()).multiply(part));
+        OrbitSky.draw(g, camera, p, velocity, width, top, bottom, cx, cy, focal, now);
         var delta = frame.body().subtract(p);
         var aim = camera.transform(delta);
         int tx = cx, ty = cy;
@@ -435,7 +437,7 @@ final class OrbitScreen extends Screen {
                     Mth.clamp(
                             (int) (focal * 38 / aim.depth()), 3, Math.max(12, (bottom - top) / 3));
             if (tx > -radius && tx < width + radius && ty > top - radius && ty < bottom + radius)
-                OrbitSky.body(g, tx, ty, radius, frame.target());
+                OrbitSky.body(g, camera, tx, ty, radius, frame.target());
             if (visible) OrbitSky.marker(g, tx, ty, radius + 3, MINT);
         }
         if (!visible) {
@@ -482,6 +484,9 @@ final class OrbitScreen extends Screen {
                     tracked ? WARN : 0xff9bbef7);
         }
         var condition = frame.condition();
+        // Every field gets its ring; only the nearest is named, so overlapping fields stay readable.
+        int labelX = 0, labelY = 0;
+        double nearest = Double.MAX_VALUE;
         for (var hazard : condition.hazards()) {
             var bearing = camera.transform(hazard.center().subtract(p));
             if (bearing.depth() < 4) continue;
@@ -489,8 +494,13 @@ final class OrbitScreen extends Screen {
             if (x < 4 || x > width - 4 || y < top || y > bottom) continue;
             int radius = (int) Mth.clamp(focal * hazard.radius() / bearing.depth(), 4, 120);
             OrbitSky.marker(g, x, y, radius, DEBRIS);
-            text(g, tr("debris"), Math.min(width - 58, x + radius + 3), y - 3, 54, DEBRIS);
+            if (bearing.depth() < nearest) {
+                nearest = bearing.depth();
+                labelX = Math.min(width - 58, x + radius + 3);
+                labelY = y - 3;
+            }
         }
+        if (nearest < Double.MAX_VALUE) text(g, tr("debris"), labelX, labelY, 54, DEBRIS);
         if (condition.beacon() != null) {
             var bearing = camera.transform(condition.beacon().subtract(p));
             if (bearing.depth() >= 4) {
@@ -503,12 +513,17 @@ final class OrbitScreen extends Screen {
         }
         var own = mesh(ship);
         int shipY = top + (bottom - top) * 65 / 100;
+        float shipSize = Math.min(width * .34f, (bottom - top) * .53f);
+        // Engine glow sits behind the hull, so the mesh hides its core and the halo spills around it.
+        float thrust = held.contains(Binding.FORWARD) ? 1f : frame.cruise() ? .65f : velocity.length() > .5 ? .2f : 0f;
+        plume += (thrust - plume) * (float) Math.min(1, lag * 1.6);
+        if (own != null) OrbitSky.plume(g, cx, shipY + (int) (shipSize * .06f), shipSize, plume);
         if (own != null)
             own.draw(
                     g,
                     cx,
                     shipY,
-                    Math.min(width * .34f, (bottom - top) * .53f),
+                    shipSize,
                     (float) (viewYaw - yaw + 8),
                     -24 + (float) (viewPitch - pitch),
                     (float) OrbitalFlight.wrap(viewYaw - yaw) * 1.3f);
@@ -567,12 +582,14 @@ final class OrbitScreen extends Screen {
                 size = mapSize(),
                 panel = x + size + 10,
                 room = width - panel - 8;
-        g.fill(x, y, x + size, y + size, 0xff102738);
-        for (int i = 1; i < 8; i++) {
-            int a = i * (size - 1) / 8;
-            g.vLine(x + a, y, y + size - 1, 0xff284451);
-            g.hLine(x, x + size - 1, y + a, 0xff284451);
-        }
+        g.drawManaged(() -> {
+            g.fill(x, y, x + size, y + size, 0xff102738);
+            for (int i = 1; i < 8; i++) {
+                int a = i * (size - 1) / 8;
+                g.vLine(x + a, y, y + size - 1, 0xff284451);
+                g.hLine(x, x + size - 1, y + a, 0xff284451);
+            }
+        });
         g.renderOutline(x, y, size, size, EDGE);
         int sx = x + LandingMap.pixel(siteX, size), sz = y + LandingMap.pixel(siteZ, size);
         boolean home = frame.target().equals("home");
@@ -594,16 +611,16 @@ final class OrbitScreen extends Screen {
         int mz = Mth.clamp(sz, y + 5, y + size - 6);
         switch (state) {
             case CLEAR -> OrbitSky.marker(g, mx, mz, 5, tone);
-            case PENDING, BUSY -> {
+            case PENDING, BUSY -> g.drawManaged(() -> {
                 for (int offset = -3; offset <= 3; offset += 3)
                     g.fill(mx + offset, mz, mx + offset + 2, mz + 2, tone);
-            }
-            default -> {
+            });
+            default -> g.drawManaged(() -> {
                 for (int offset = -4; offset <= 4; offset++) {
                     g.fill(mx + offset, mz + offset, mx + offset + 2, mz + offset + 2, tone);
                     g.fill(mx + offset, mz - offset, mx + offset + 2, mz - offset + 2, tone);
                 }
-            }
+            });
         }
         text(g, tr("north"), x + 3, y + 3, size - 8, MUTED);
         Component selected = home && recorded ? tr("home_port") : tr(home ? "home_offset" : "coords", siteX, siteZ);
@@ -717,26 +734,28 @@ final class OrbitScreen extends Screen {
             return;
         }
         int grid = OrbitWire.Site.GRID;
-        for (int b = 0; b < grid; ++b)
-            for (int a = 0; a < grid; ++a) {
-                int cell = site.cells()[b * grid + a];
-                int color =
-                        switch (cell) {
-                            case 0 -> 0xff253444;
-                            case 1 -> 0xff121925;
-                            case 2 -> 0xff2e75ab;
-                            default -> (0xff000000
-                                    | (43 + cell * 7) << 16
-                                    | (58 + cell * 7) << 8
-                                    | (57 + cell * 6));
-                        };
-                g.fill(
-                        x + a * size / grid,
-                        y + b * size / grid,
-                        x + (a + 1) * size / grid,
-                        y + (b + 1) * size / grid,
-                        color);
-            }
+        g.drawManaged(() -> {
+            for (int b = 0; b < grid; ++b)
+                for (int a = 0; a < grid; ++a) {
+                    int cell = site.cells()[b * grid + a];
+                    int color =
+                            switch (cell) {
+                                case 0 -> 0xff253444;
+                                case 1 -> 0xff121925;
+                                case 2 -> 0xff2e75ab;
+                                default -> (0xff000000
+                                        | (43 + cell * 7) << 16
+                                        | (58 + cell * 7) << 8
+                                        | (57 + cell * 6));
+                            };
+                    g.fill(
+                            x + a * size / grid,
+                            y + b * size / grid,
+                            x + (a + 1) * size / grid,
+                            y + (b + 1) * size / grid,
+                            color);
+                }
+        });
         int minX = site.centerX() - site.width() / 2, minZ = site.centerZ() - site.depth() / 2;
         int fx = x + (minX - site.mapMinX()) * size / site.spanX(),
                 fz = y + (minZ - site.mapMinZ()) * size / site.spanZ();

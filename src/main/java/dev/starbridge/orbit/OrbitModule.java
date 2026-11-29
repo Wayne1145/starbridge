@@ -609,7 +609,7 @@ public final class OrbitModule {
             flight.integrity = Math.max(0, flight.integrity - damage);
             ledger.setDirty();
             notice(console, "orbit.starbridge.debris_hit");
-            if (flight.integrity <= 0 && !flight.emergency) emergencyReturn(server, ledger, flight, console);
+            if (flight.integrity <= 0 && !flight.emergency) emergencyReturn(server, ledger, flight, core, console);
         }
         if (powered && !flight.fault && OrbitEvents.faultStrikes(server.overworld().getRandom().nextDouble())) {
             flight.fault = true;
@@ -632,8 +632,16 @@ public final class OrbitModule {
         if (console != null && !console.notice.startsWith("orbit.starbridge.landing_")) console.notice = key;
     }
 
-    /** Hull integrity ran out: turn back to the port of departure with enough hull to fly normally. */
-    private static void emergencyReturn(MinecraftServer server, OrbitLedger ledger, OrbitLedger.Leg flight, Console console) {
+    /**
+     * Hull integrity ran out: part of the cabin's stored cargo is lost through the breach, then the
+     * ship turns back to the port of departure with enough hull to fly normally.
+     */
+    private static void emergencyReturn(MinecraftServer server, OrbitLedger ledger, OrbitLedger.Leg flight,
+                                        ShipCoreBlockEntity core, Console console) {
+        int lost = breach(core);
+        var captain = server.getPlayerList().getPlayer(flight.captain);
+        if (captain != null && lost > 0)
+            captain.sendSystemMessage(net.minecraft.network.chat.Component.translatable("orbit.starbridge.cargo_lost", lost));
         String origin = flight.from;
         flight.from = flight.to;
         flight.to = origin;
@@ -653,14 +661,29 @@ public final class OrbitModule {
         ledger.setDirty();
     }
 
-    /** Distress cargo goes into the first cabin container with room, otherwise beside the core. */
-    private static void rescue(ShipCoreBlockEntity core) {
+    /** Removes {@link HullBreach#CARGO_LOSS} of every stack in the cabin's containers; returns the items lost. */
+    private static int breach(ShipCoreBlockEntity core) {
+        var random = java.util.concurrent.ThreadLocalRandom.current();
+        int total = 0;
+        for (var container : cabinContainers(core)) {
+            boolean changed = false;
+            for (int slot = 0; slot < container.getContainerSize(); slot++) {
+                var stack = container.getItem(slot);
+                int lost = HullBreach.lost(stack.getCount(), random.nextDouble());
+                if (lost == 0) continue;
+                stack.shrink(lost);
+                if (stack.isEmpty()) container.setItem(slot, net.minecraft.world.item.ItemStack.EMPTY);
+                total += lost;
+                changed = true;
+            }
+            if (changed) container.setChanged();
+        }
+        return total;
+    }
+
+    /** Containers inside the cabin whose chunks are loaded. */
+    private static java.util.List<net.minecraft.world.Container> cabinContainers(ShipCoreBlockEntity core) {
         var level = level(core);
-        var table = level.getServer().getLootData().getLootTable(DISTRESS_LOOT);
-        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
-                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
-                        net.minecraft.world.phys.Vec3.atCenterOf(core.getBlockPos()))
-                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
         var containers = new java.util.ArrayList<net.minecraft.world.Container>();
         cabinBounds(core).ifPresent(box -> {
             for (int cx = box.minX() >> 4; cx <= box.maxX() >> 4; cx++)
@@ -671,6 +694,18 @@ public final class OrbitModule {
                             containers.add(container);
                 }
         });
+        return containers;
+    }
+
+    /** Distress cargo goes into the first cabin container with room, otherwise beside the core. */
+    private static void rescue(ShipCoreBlockEntity core) {
+        var level = level(core);
+        var table = level.getServer().getLootData().getLootTable(DISTRESS_LOOT);
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
+                        net.minecraft.world.phys.Vec3.atCenterOf(core.getBlockPos()))
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+        var containers = cabinContainers(core);
         var cargo = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
         // Space supplies first (only items this server registers), then the vanilla table.
         for (var pick : DistressCargo.pick(DistressCargo.SPACE,

@@ -26,10 +26,15 @@ record FlightCamera(Vec3d right, Vec3d up, Vec3d forward) {
     }
 
     Aim transform(Vec3d relative) {
-        return new Aim(dot(relative, right), dot(relative, up), dot(relative, forward));
+        return transform(relative.x(), relative.y(), relative.z());
     }
 
-    private static double dot(Vec3d a, Vec3d b) {
-        return a.x() * b.x() + a.y() * b.y() + a.z() * b.z();
+    /** The same projection without boxing the offset, for per-frame particle loops. */
+    Aim transform(double x, double y, double z) {
+        return new Aim(dot(x, y, z, right), dot(x, y, z, up), dot(x, y, z, forward));
+    }
+
+    private static double dot(double x, double y, double z, Vec3d b) {
+        return x * b.x() + y * b.y() + z * b.z();
     }
 }
