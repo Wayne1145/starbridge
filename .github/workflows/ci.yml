@@ -34,6 +34,11 @@ jobs:
           python-version: '3.12'
       - name: Check whitespace
         run: git diff-tree --root -r --check HEAD
+      - name: Keep large files out of git
+        # Evidence archives belong in the qa-evidence-archive release (docs/evidence/ARCHIVE.json).
+        run: |
+          large=$(git ls-files -z | xargs -0 stat -c '%s %n' | awk '$1 > 5 * 1024 * 1024')
+          if [ -n "$large" ]; then echo "Files over 5 MB must go to a release asset:"; echo "$large"; exit 1; fi
       - name: Test and build the standalone mod
         run: ./gradlew test build --no-daemon --console=plain
       - name: Test the MCP bridge

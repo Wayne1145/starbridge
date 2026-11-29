@@ -88,7 +88,24 @@ ARCHIVES[SURFACE_CAMP] = (BASELINE.with_name('surface-camp-20261122.zip'),
                          'sha256:b86e4ca7e9435de84abc35adbfdae748dff04e0a696bfee953cfef2b87efd1f3')
 
 
+ARCHIVE_RELEASE = 'https://github.com/Wayne1145/starbridge/releases/download/qa-evidence-archive/'
+
+
+def fetch_archived(archive):
+    """Evidence ZIPs left the git tree (docs/evidence/ARCHIVE.json); download one into place when missing."""
+    if archive.is_file():
+        return
+    import urllib.request
+    relative = archive.resolve().relative_to(Path(__file__).resolve().parents[3]).as_posix()
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    partial = archive.with_name(archive.name + '.part')
+    with urllib.request.urlopen(ARCHIVE_RELEASE + relative.replace('/', '__'), timeout=300) as source, partial.open('wb') as out:
+        shutil.copyfileobj(source, out)
+    partial.replace(archive)
+
+
 def restore_archive(archive, run_id, digest, root, orders):
+    fetch_archived(archive)  # The digest check below still applies to a downloaded copy.
     if 'sha256:' + sha(archive) != digest:
         raise ValueError('Pair archive differs from its GitHub digest')
     with ZipFile(archive) as z:

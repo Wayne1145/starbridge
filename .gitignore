@@ -35,3 +35,8 @@ out/
 *.py[cod]
 .DS_Store
 Thumbs.db
+
+# Evidence archives live in the qa-evidence-archive release (docs/evidence/ARCHIVE.json).
+docs/evidence/**/*.zip
+!docs/evidence/native-fuel/assembly-plans.zip
+qa/**/evidence/*.zip
