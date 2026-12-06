@@ -114,12 +114,21 @@ public final class OrbitSpace extends SavedData {
                 continue;
             }
             int when = due.computeIfAbsent(flight.id, id -> now + SETTLE_TICKS);
+            if (when - now > SETTLE_TICKS) continue;
             if (flight.suspended || LandingControl.pending(flight.id)) continue;
             var pilot = server.getPlayerList().getPlayer(flight.captain);
             if (pilot == null || !pilot.isAlive() || !core.authorized(pilot) || !OrbitModule.aboard(pilot, core)) continue;
             try {
                 var box = OrbitModule.cabinBounds(core).orElse(null);
                 if (box == null) continue;
+                // A crew that cannot enter space would keep hundreds of berth chunks loaded for nothing.
+                // Recheck every 5 s; each check draws on the cabin vent, so not more often.
+                var refusal = refusal(core, box);
+                if (refusal != null) {
+                    OrbitModule.landingNotice(flight.id, refusal);
+                    due.put(flight.id, now + 100 + SETTLE_TICKS);
+                    continue;
+                }
                 // Load the berth in the background while VS settles; never generate it on this thread.
                 var corner = get(server).berth(space, flight.from, flight.id, box);
                 boolean loaded = warm(space, corner, box);
@@ -170,6 +179,20 @@ public final class OrbitSpace extends SavedData {
         return loaded;
     }
 
+    /**
+     * Why the cabin must stay above its departure world for now, or {@code null}. Space has no air:
+     * everyone aboard needs protection, and animals have none.
+     */
+    private static String refusal(ShipCoreBlockEntity core, StorageBounds box) {
+        var source = (ServerLevel) core.getLevel();
+        for (var player : source.players())
+            if (OrbitModule.aboard(player, core) && exposed(player)) return "orbit.starbridge.space_needs_air";
+        var area = new AABB(box.minX(), box.minY(), box.minZ(), box.maxX() + 1, box.maxY() + 3, box.maxZ() + 1);
+        if (!source.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, area,
+                e -> !(e instanceof net.minecraft.world.entity.player.Player)).isEmpty()) return "orbit.starbridge.space_creatures";
+        return null;
+    }
+
     /** Crew who would lose air in space: neither a working cabin vent nor an Advanced Rocketry suit protects them. */
     private static boolean exposed(ServerPlayer player) {
         if (player.isCreative() || player.isSpectator()) return false;
@@ -218,14 +241,9 @@ public final class OrbitSpace extends SavedData {
             if (player.isPassenger() || player.isVehicle()) return null;
             crew.add(player);
         }
-        // Space has no air. Stay above the departure world, as before, until everyone is protected.
-        if (crew.stream().anyMatch(OrbitSpace::exposed)) {
-            OrbitModule.landingNotice(flight.id, "orbit.starbridge.space_needs_air");
-            return null;
-        }
-        if (!source.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, area,
-                e -> !(e instanceof net.minecraft.world.entity.player.Player)).isEmpty()) {
-            OrbitModule.landingNotice(flight.id, "orbit.starbridge.space_creatures");
+        var refusal = refusal(core, box);
+        if (refusal != null) {
+            OrbitModule.landingNotice(flight.id, refusal);
             return null;
         }
         int width = box.maxX() - box.minX() + 1, height = box.maxY() - box.minY() + 1, depth = box.maxZ() - box.minZ() + 1;
