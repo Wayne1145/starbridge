@@ -11,7 +11,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 enum LaunchSupplies {
     ASSEMBLER("assembler", "minecraft:coal", "libvulpes:tile.coalgenerator", "advancedrocketry:rocketbuilder"),
     PROPELLANT("propellant", "advancedrocketry:item.bucketrocketfuel", "advancedrocketry:fueltank", "advancedrocketry:rocketbuilder"),
-    HELM("helm", "minecraft:charcoal", "starbridge:ship_core", "starbridge:navigation_slate");
+    HELM("helm", "libvulpes:tile.coalgenerator", "starbridge:ship_core", "starbridge:navigation_slate");
 
     static final ResourceLocation GENERATOR = new ResourceLocation("libvulpes", "tile.coalgenerator");
     private final String label;

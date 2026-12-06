@@ -48,6 +48,11 @@ final class OrbitScreen extends Screen {
     private long received;
     private int tick, siteX, siteZ, nextSurvey, lastSurveySent = -100;
     private OrbitWire.Site landingSite;
+    /** Ground surveyed on this approach, in chart coordinates, so the overview chart fills in. */
+    private record Patch(int x, int z, int minX, int minZ, int spanX, int spanZ, byte[] cells) {}
+    private static final int MAX_PATCHES = 64;
+    private final java.util.LinkedHashMap<Long, Patch> surveyed = new java.util.LinkedHashMap<>();
+    private String surveyedTarget = "";
     private boolean approach, ended, sentMovement, stale, ignoreUntilNeutral;
     private Button modeButton, brakeButton, landButton, radarButton, nextContact;
     private boolean radarOpen;
@@ -85,8 +90,31 @@ final class OrbitScreen extends Screen {
     void site(OrbitWire.Site data) {
         if (approach && ship.equals(data.ship()) && data.x() == siteX && data.z() == siteZ) {
             landingSite = data;
+            remember(data);
             updateLandingButton();
         }
+    }
+
+    private void remember(OrbitWire.Site data) {
+        if (!frame.target().equals(surveyedTarget)) {
+            surveyed.clear();
+            surveyedTarget = frame.target();
+        }
+        long key = ((long) data.x() << 32) ^ (data.z() & 0xffffffffL);
+        surveyed.remove(key);
+        // A chart coordinate maps to the world through the berth centre the server chose for it.
+        surveyed.put(key, new Patch(data.x(), data.z(), data.x() + data.mapMinX() - data.centerX(),
+                data.z() + data.mapMinZ() - data.centerZ(), data.spanX(), data.spanZ(), data.cells().clone()));
+        if (surveyed.size() > MAX_PATCHES) surveyed.remove(surveyed.keySet().iterator().next());
+    }
+
+    private static int cellColor(int cell) {
+        return switch (cell) {
+            case 0 -> 0xff253444;
+            case 1 -> 0xff121925;
+            case 2 -> 0xff2e75ab;
+            default -> 0xff000000 | (43 + cell * 7) << 16 | (58 + cell * 7) << 8 | (57 + cell * 6);
+        };
     }
 
     private boolean surveyUnavailable() {
@@ -589,7 +617,11 @@ final class OrbitScreen extends Screen {
                 g.vLine(x + a, y, y + size - 1, 0xff284451);
                 g.hLine(x, x + size - 1, y + a, 0xff284451);
             }
+            boolean sameTarget = frame.target().equals(surveyedTarget);
+            if (sameTarget) for (var patch : surveyed.values()) drawPatch(g, x, y, size, patch);
         });
+        if (!frame.target().equals(surveyedTarget) || surveyed.isEmpty())
+            g.drawWordWrap(font, tr("chart_hint"), x + 12, y + size / 2 + 14, size - 24, MUTED);
         g.renderOutline(x, y, size, size, EDGE);
         int sx = x + LandingMap.pixel(siteX, size), sz = y + LandingMap.pixel(siteZ, size);
         boolean home = frame.target().equals("home");
@@ -726,6 +758,21 @@ final class OrbitScreen extends Screen {
         }
     }
 
+    /** One surveyed area on the overview chart; unsurveyed cells stay transparent. */
+    private static void drawPatch(GuiGraphics g, int x, int y, int size, Patch patch) {
+        int grid = OrbitWire.Site.GRID;
+        for (int b = 0; b < grid; ++b)
+            for (int a = 0; a < grid; ++a) {
+                int cell = patch.cells()[b * grid + a];
+                if (cell == 0) continue;
+                int x0 = LandingMap.pixel(Mth.clamp(patch.minX() + a * patch.spanX() / grid, -LandingMap.RADIUS, LandingMap.RADIUS), size);
+                int x1 = LandingMap.pixel(Mth.clamp(patch.minX() + (a + 1) * patch.spanX() / grid, -LandingMap.RADIUS, LandingMap.RADIUS), size);
+                int z0 = LandingMap.pixel(Mth.clamp(patch.minZ() + b * patch.spanZ() / grid, -LandingMap.RADIUS, LandingMap.RADIUS), size);
+                int z1 = LandingMap.pixel(Mth.clamp(patch.minZ() + (b + 1) * patch.spanZ() / grid, -LandingMap.RADIUS, LandingMap.RADIUS), size);
+                g.fill(x + x0, y + z0, x + Math.max(x0 + 1, x1), y + Math.max(z0 + 1, z1), cellColor(cell));
+            }
+    }
+
     private void drawTerrain(GuiGraphics g, int x, int y, int size) {
         g.fill(x, y, x + size, y + size, 0xff15242e);
         var site = landingSite;
@@ -738,16 +785,7 @@ final class OrbitScreen extends Screen {
             for (int b = 0; b < grid; ++b)
                 for (int a = 0; a < grid; ++a) {
                     int cell = site.cells()[b * grid + a];
-                    int color =
-                            switch (cell) {
-                                case 0 -> 0xff253444;
-                                case 1 -> 0xff121925;
-                                case 2 -> 0xff2e75ab;
-                                default -> (0xff000000
-                                        | (43 + cell * 7) << 16
-                                        | (58 + cell * 7) << 8
-                                        | (57 + cell * 6));
-                            };
+                    int color = cellColor(cell);
                     g.fill(
                             x + a * size / grid,
                             y + b * size / grid,

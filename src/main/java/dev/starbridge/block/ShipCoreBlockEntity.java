@@ -166,6 +166,7 @@ public final class ShipCoreBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    /** Test fixtures only: players charge the drive from a generator or cable. */
     public boolean addFuel(ItemStack stack, Player player) {
         boolean creative = player.getAbilities().instabuild;
         var container = creative ? ItemStack.EMPTY : stack.getCraftingRemainingItem();
