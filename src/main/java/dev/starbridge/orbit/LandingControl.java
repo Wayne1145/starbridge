@@ -93,6 +93,11 @@ final class LandingControl {
         return true;
     }
 
+    /** A landing site is being surveyed, confirmed or held for this ship. */
+    static boolean pending(UUID id) {
+        return jobs.containsKey(id) || reservations.containsKey(id);
+    }
+
     static void dismiss(UUID id) {
         var job = jobs.remove(id);
         var reservation = reservations.get(id);

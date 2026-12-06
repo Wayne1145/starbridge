@@ -64,6 +64,7 @@ public final class OrbitModule {
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent e) -> { if (e.phase == TickEvent.Phase.END) ShipRatings.tick(e.getServer()); });
         OrbitWire.register();
         CrewWatch.register();
+        OrbitSpace.register();
         MinecraftForge.EVENT_BUS.addListener(OrbitModule::tick);
         MinecraftForge.EVENT_BUS.addListener(
                 (PlayerEvent.PlayerLoggedOutEvent e) ->
@@ -490,6 +491,19 @@ public final class OrbitModule {
         complete(server, site.id);
         OrbitWire.send(pilot, close);
         return true;
+    }
+
+    static boolean hasConsole(UUID id) {
+        return consoles.containsKey(id);
+    }
+
+    /** The cabin moved into the orbital dimension: keep its machinery loaded and its hull survey current. */
+    static void relocated(ShipCoreBlockEntity moved, StorageBounds box) {
+        var id = moved.id();
+        CabinChunks.release(id);
+        if (consoles.containsKey(id)) CabinChunks.occupy(moved, level(moved), box);
+        if (surveys.containsKey(id) || !hulls.containsKey(id)) surveys.put(id, new HullSurvey(box));
+        landingNotice(id, "orbit.starbridge.entered_space");
     }
 
     public static void complete(MinecraftServer server, UUID id) {
