@@ -28,6 +28,9 @@ public final class HullTransit {
     private static final TicketType<UUID> TICKET = TicketType.create("starbridge_voyage", UUID::compareTo, 100);
     private static final Set<UUID> sealedThisRun = new HashSet<>();
     private static final Map<UUID, PassageStorage> checkpoints = new HashMap<>();
+    /** A failed cargo check hashes every block and machine of both hulls; wait this long before the next one. */
+    static final int VERIFY_RETRY_TICKS = 100;
+    private static final Map<UUID, Integer> verifyAfter = new HashMap<>();
     private static ArrivalListener arrivals;
     private static TransitJournal journal;
     private static MinecraftServer serverInstance;
@@ -142,7 +145,8 @@ public final class HullTransit {
         var destSeal=HullManifest.inspect(dest,leg.bounds(),leg);
         var sourceSeal=HullManifest.inspect(source,leg.bounds());
         boolean matches=targetCore!=null && oldCore==null && destSeal.digest().equals(leg.expectedArrivalDigest()) && sourceSeal.blocks()==0;
-        if (!matches && (leg.fareProof()==null && source.getGameTime()%20==0 || !sealedThisRun.contains(leg.id()) && source.getGameTime()%100==0)) {
+        // Reconciliation retries at most every VERIFY_RETRY_TICKS, so each failed check is worth a line.
+        if (!matches && (leg.fareProof()==null || !sealedThisRun.contains(leg.id()))) {
             Starbridge.LOGGER.warn("Ship {} awaiting cargo verification: destination core={}, source core={}, destination blocks={}, source blocks={}, expected={}, actual={}",leg.ship(),targetCore!=null,oldCore!=null,destSeal.blocks(),sourceSeal.blocks(),leg.expectedArrivalDigest(),destSeal.digest());
         }
         return matches;
@@ -188,7 +192,7 @@ public final class HullTransit {
         if (server != serverInstance) { journal = TransitJournal.open(server); serverInstance=server; }
         return journal;
     }
-    @SubscribeEvent public void stop(ServerStoppedEvent event) { journal=null; serverInstance=null; sealedThisRun.clear(); checkpoints.clear(); ArrivalDeck.clear(); }
+    @SubscribeEvent public void stop(ServerStoppedEvent event) { journal=null; serverInstance=null; sealedThisRun.clear(); checkpoints.clear(); verifyAfter.clear(); ArrivalDeck.clear(); }
     @SubscribeEvent public void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || event.getServer().getTickCount()%10!=0) return;
         MinecraftServer server=event.getServer();
@@ -211,9 +215,11 @@ public final class HullTransit {
         if (!VS.belongsTo(dest,leg.ship())) {
             if (VS.belongsTo(from,leg.ship()) && matchesCore(from,leg)!=null && matchesCore(dest,leg)==null) {
                 // Native teleport is synchronous. On restart a fully intact source means the uncommitted leg rolled back.
-                if (leg.done().isEmpty() && !leg.committed() && HullManifest.inspect(from,leg.bounds()).digest().equals(leg.digest())
-                        && HullManifest.inspect(dest,leg.bounds()).blocks()==0) {
-                    holdTickets(from,dest,leg,false); ArrivalDeck.forget(leg.id()); ledger.remove(leg);
+                if (leg.done().isEmpty() && !leg.committed() && verifyDue(server, leg)) {
+                    if (HullManifest.inspect(from,leg.bounds()).digest().equals(leg.digest())
+                            && HullManifest.inspect(dest,leg.bounds()).blocks()==0) {
+                        holdTickets(from,dest,leg,false); ArrivalDeck.forget(leg.id()); verifyAfter.remove(leg.id()); ledger.remove(leg);
+                    } else deferVerify(server, leg);
                 }
             }
             return;
@@ -222,7 +228,11 @@ public final class HullTransit {
         if (core==null || matchesCore(from,leg)!=null) return;
         if (!leg.committed()) {
             boolean verifiedThisRun = sealedThisRun.contains(leg.id());
-            if (!verifiedThisRun && !paidCheckpoint(from,dest,core,leg) && !intactTransfer(from,dest,leg)) return;
+            if (!verifiedThisRun) {
+                if (!verifyDue(server, leg)) return;
+                if (!paidCheckpoint(from,dest,core,leg) && !intactTransfer(from,dest,leg)) { deferVerify(server, leg); return; }
+                verifyAfter.remove(leg.id());
+            }
             if (leg.fareProof() == null) {
                 if (core.energy() < leg.fare()) return;
                 // A furnace can tick between native arrival and billing. Journal this exact state before touching FE.
@@ -261,7 +271,13 @@ public final class HullTransit {
             server.overworld().getDataStorage().save();
             for (UUID player: delivered) leg=ledger.deliver(leg,player);
         }
-        if (leg.done().size()==leg.crew().size()) { holdTickets(from,dest,leg,false); ArrivalDeck.forget(leg.id()); ledger.remove(leg); }
+        if (leg.done().size()==leg.crew().size()) { holdTickets(from,dest,leg,false); ArrivalDeck.forget(leg.id()); verifyAfter.remove(leg.id()); ledger.remove(leg); }
+    }
+    private static boolean verifyDue(MinecraftServer server, TransitJournal.Leg leg) {
+        return server.getTickCount() >= verifyAfter.getOrDefault(leg.id(), Integer.MIN_VALUE);
+    }
+    private static void deferVerify(MinecraftServer server, TransitJournal.Leg leg) {
+        verifyAfter.put(leg.id(), server.getTickCount() + VERIFY_RETRY_TICKS);
     }
     private static boolean paidCheckpoint(ServerLevel from,ServerLevel dest,ShipCoreBlockEntity core,TransitJournal.Leg leg) {
         var proof=leg.fareProof();
