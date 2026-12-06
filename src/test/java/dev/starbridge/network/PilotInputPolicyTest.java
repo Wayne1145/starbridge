@@ -41,6 +41,15 @@ final class PilotInputPolicyTest {
     }
 
     @Test
+    void aBrakeBunchedWithTheDriveBeforeItIsStillAcceptedOncePerTick() {
+        assertFalse(PilotInputPolicy.acceptsTick(10, 10), "a second drive in the same tick waits");
+        assertTrue(PilotInputPolicy.acceptsStop(10, Long.MIN_VALUE), "the brake after it does not");
+        assertFalse(PilotInputPolicy.acceptsStop(10, 10));
+        assertTrue(PilotInputPolicy.acceptsStop(11, 10));
+        assertFalse(PilotInputPolicy.acceptsStop(9, 10));
+    }
+
+    @Test
     void cameraControlsFollowMinecraftHeadingsAndNormalizeDiagonals() {
         Vec3d south = PilotInputPolicy.cameraAcceleration(0, 1, 0, 0);
         assertEquals(0, south.x(), 1e-12);

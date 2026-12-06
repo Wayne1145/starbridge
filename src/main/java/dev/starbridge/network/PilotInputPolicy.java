@@ -33,4 +33,9 @@ public final class PilotInputPolicy {
     public static boolean acceptsTick(long now, long previous) {
         return now >= previous && now - previous >= INPUT_INTERVAL_TICKS;
     }
+
+    /** Hold and Brake are accepted at most once per server tick, regardless of other input. */
+    public static boolean acceptsStop(long now, long previousStop) {
+        return now > previousStop;
+    }
 }

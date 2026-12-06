@@ -157,6 +157,7 @@ public final class ChartScreen extends Screen {
         int steps=Math.max(Math.abs(ex-x),Math.abs(ey-y));
         for(int i=1;i<steps;i+=2) {int xx=x+(ex-x)*i/steps,yy=y+(ey-y)*i/steps;g.fill(xx,yy,xx+1,yy+1,color);}
     }
+    /** Background stars and dotted routes are hundreds of one-pixel fills; render() batches them. */
     private void drawMap(GuiGraphics g) {
         int base=page*PAGE_SIZE,end=Math.min(base+PAGE_SIZE,data.ports().size());
         for(int i=0;i<68;i++){int sx=left+7+Math.floorMod(i*137+11,mapW-12),sy=top+32+Math.floorMod(i*71+13,Math.max(20,h-100));g.fill(sx,sy,sx+1,sy+1,(i%5==0)?0xffa0b8bc:0xff425f71);}
@@ -193,7 +194,7 @@ public final class ChartScreen extends Screen {
     @Override public void render(GuiGraphics g,int mouseX,int mouseY,float dt) {
         renderBackground(g);g.fill(left,top,left+w,top+h,INK);g.renderOutline(left,top,w,h,EDGE);g.hLine(left+1,left+w-2,top+29,EDGE);
         if(controls){drawSystems(g);}
-        else {g.fill(left+mapW,top+30,left+w-1,top+h-41,PANEL);drawMap(g);}
+        else {g.fill(left+mapW,top+30,left+w-1,top+h-41,PANEL);g.drawManaged(() -> drawMap(g));}
         var feedback=data.notice().getString().isBlank()?tr("energy",data.energy()):data.notice();
         drawText(g,feedback,left+11,top+h-37,w-22,TYPE);
         super.render(g,mouseX,mouseY,dt);

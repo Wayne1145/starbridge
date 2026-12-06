@@ -399,9 +399,11 @@ public final class OrbitModule {
         long now = server.getTickCount();
         try {
             if (data.action() == OrbitWire.Action.INPUT) {
-                if (console.lastInput == now) return;
                 var input =
                         new OrbitalFlight.Controls(data.thrust(), data.turn(), data.pitch(), false);
+                // The client sends a key release once. It may share a tick with the last thrust
+                // packet, so neutral input is never dropped.
+                if (console.lastInput == now && !input.equals(OrbitalFlight.Controls.NEUTRAL)) return;
                 console.input = input;
                 console.lastInput = now;
                 if (!input.equals(OrbitalFlight.Controls.NEUTRAL)) {
