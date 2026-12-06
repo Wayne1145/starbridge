@@ -62,6 +62,11 @@ public final class OriginalShipyard {
         dev.starbridge.orbit.OrbitModule.bindCabin(core, min, max);
     }
 
+    /** Records the original cabin at its new place, e.g. after it moved into the orbital dimension. */
+    public static void rebind(ShipCoreBlockEntity core, BlockPos min, BlockPos max) {
+        bind(core, min, max);
+    }
+
     public static boolean isOriginal(ShipCoreBlockEntity core) {
         return core.originalRocket() != null;
     }

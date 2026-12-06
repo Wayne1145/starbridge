@@ -104,6 +104,7 @@
   "orbit.starbridge.bounds": "The hull survey exceeds its supported bounds.",
   "orbit.starbridge.go_around": "Go around",
   "orbit.starbridge.going_around": "Climbing away from the landing corridor",
+  "orbit.starbridge.entered_space": "Left the atmosphere: now in orbit",
   "orbit.starbridge.site_void": "No solid ground",
   "orbit.starbridge.site_pending": "Surveying terrain…",
   "orbit.starbridge.site_busy": "Survey capacity reached",

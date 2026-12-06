@@ -104,6 +104,7 @@
   "orbit.starbridge.bounds": "船体尺寸超出当前扫描范围。",
   "orbit.starbridge.go_around": "复飞",
   "orbit.starbridge.going_around": "正在离开着陆航线",
+  "orbit.starbridge.entered_space": "已离开大气层，进入太空轨道",
   "orbit.starbridge.site_void": "缺少着陆地面",
   "orbit.starbridge.site_pending": "正在测绘地形…",
   "orbit.starbridge.site_busy": "等待测绘名额",
