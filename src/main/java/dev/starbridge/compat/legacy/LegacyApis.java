@@ -93,6 +93,34 @@ public final class LegacyApis {
     public static final Ref ROCKET_PACKET_TYPE = type("advancedrocketry", LEGACY, ROCKET + "$PacketType");
     public static final Ref ROCKET_STORAGE = field("advancedrocketry", LEGACY, ROCKET, "storage");
 
+    private static final String STATIONS = AR + "stations.SpaceObjectManager";
+    private static final String STATION = AR + "api.stations.ISpaceObject";
+    public static final Ref SPACE_DIM_ID = field("advancedrocketry", LEGACY, AR + "api.Configuration", "spaceDimId");
+    public static final Ref SPACE_MANAGER = method("advancedrocketry", LEGACY, STATIONS, "getSpaceManager");
+    public static final Ref STATION_AT = method("advancedrocketry", LEGACY, STATIONS, "getSpaceStationFromBlockCoords", "int", "int");
+    public static final Ref STATIONS_ORBITING = method("advancedrocketry", LEGACY, STATIONS, "getSpaceStationsOrbitingPlanet", "int");
+    public static final Ref STATION_MOVE = method("advancedrocketry", LEGACY, STATIONS, "moveStationToBody", STATION, "int");
+    public static final Ref STATION_ID = method("advancedrocketry", LEGACY, STATION, "getId");
+    public static final Ref STATION_ORBITING = method("advancedrocketry", LEGACY, STATION, "getOrbitingPlanetId");
+    public static final Ref STATION_DESTINATION = method("advancedrocketry", LEGACY, STATION, "getDestOrbitingBody");
+    public static final Ref STATION_FREE_PAD = method("advancedrocketry", LEGACY, STATION, "hasFreeLandingPad");
+    public static final Ref ROCKET_DESTINATION = declaredField("advancedrocketry", LEGACY, ROCKET, "destinationDimId");
+    public static final Ref ROCKET_IN_ORBIT = method("advancedrocketry", LEGACY, ROCKET, "isInOrbit");
+    public static final Ref GUIDANCE_FALLBACK = method("advancedrocketry", LEGACY, AR + "tile.TileGuidanceComputer",
+            "setFallbackDestination", "int", "zmaster587.libVulpes.util.Vector3F");
+
+    private static final String STATION_CHIP = AR + "item.ItemStationChip";
+    private static final String LEGACY_STACK = "net.minecraft.item.ItemStack";
+    public static final Ref ROCKET_IN_FLIGHT = method("advancedrocketry", LEGACY, ROCKET, "isInFlight");
+    public static final Ref STORAGE_GUIDANCE = method("advancedrocketry", LEGACY, AR + "util.StorageChunk", "getGuidanceComputer");
+    public static final Ref GUIDANCE_SLOT = method("advancedrocketry", LEGACY, AR + "tile.TileGuidanceComputer", "func_70301_a", "int");
+    public static final Ref STACK_ITEM = method("retrofit", LEGACY, LEGACY_STACK, "func_77973_b");
+    public static final Ref STATION_CHIP_TYPE = type("advancedrocketry", LEGACY, STATION_CHIP);
+    public static final Ref STATION_CHIP_ID = method("advancedrocketry", LEGACY, STATION_CHIP, "getUUID", LEGACY_STACK);
+    public static final Ref STATION_CHIP_TAKEOFF = method("advancedrocketry", LEGACY, STATION_CHIP, "setTakeoffCoords",
+            LEGACY_STACK, "float", "float", "float", "int");
+    public static final Ref WARP_MONITOR = type("advancedrocketry", LEGACY, AR + "tile.station.TileWarpShipMonitor");
+
     private static final String ATMOSPHERE_TICK = AR + "api.event.AtmosphereEvent$AtmosphereTickEvent";
     public static final Ref NEW_ATMOSPHERE_TICK = constructor("advancedrocketry", LEGACY, ATMOSPHERE_TICK);
     public static final Ref TICK_ATMOSPHERE = field("advancedrocketry", LEGACY, ATMOSPHERE_TICK, "atmosphere");

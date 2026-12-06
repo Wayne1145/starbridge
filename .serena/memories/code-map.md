@@ -2,6 +2,8 @@
 
 以下源码路径按仓库根目录的 `src/main/java/dev/starbridge/` 展开。设计和玩法取舍见 mem:start-here，测试场景和规模见 mem:verification。
 
+**空间站航行（2026-12 起的主流程）。** 玩家对空间站上的舰桥右键，`voyage/VoyageNetwork.open` 先调用 `station/StationLink.bind`，从舰桥出发按相连方块测出空间站范围并登记为舱段。`voyage/Voyages.origin` 以空间站环绕的星球为出发地，`availability` 对不在空间站上的舰桥返回 `STATION`。起航后由 `orbit/OrbitModule` 照常模拟轨道飞行；入轨仪的勘测用 `OrbitModule.landingFootprint`（空间站时是一枚火箭的占地）。确认后 `OrbitModule.finishLanding` 交给 `station/StationVoyage.arrive`：扣航费、`StationLink.moveTo` 调用高级火箭的 `moveStationToBody`、`compat/rocketry/RocketRouting.remember` 记下降落点。`RocketRouting` 每秒把降落点写进停在站上、插着本站芯片的火箭的芯片。`compat/rocketry/NativeWarp` 按游戏规则 `starbridgeNativeWarp` 拦截原版跃迁监视器。`compat/rocketry/StationProbe` 是管理员诊断命令。新登记的旧版接口都在 `compat/legacy/LegacyApis` 的 Advanced Rocketry 段。下文的舱段跨维度流程只用来走完旧存档里进行中的航程。
+
 `compat/rocketry/OriginalFuelBucket.java` 为 Retrofit 的原地面燃料源补空桶取液，并把原高级火箭桶加入星航创造栏。流体输出口仍走原机器的上格装桶、下格取件。纯专服复现入口见 `qa/native-fuel` 的 `FuelBucketProbe`。
 
 本机「首航安装检查」由 `client/setup/FlightInstallScreen.java` 显示。`client/setup/FlightInstall.java` 按随 JAR 打包的 `pack/original-spaceflight.lock.json` 提供文件、目录和作者来源，从当前 Forge 及 Retrofit 的活动模组与船坞转换器读取载入状态。合并版 Galacticraft 在清单中只有一份。 等待旧侧启动时可从原组件直达 Retrofit，并返回同一组件。Retrofit 禁止下载时，在同一页面恢复下一次启动的下载提示。模型回归用例在 `src/test/java/dev/starbridge/client/setup/FlightInstallTest.java`。

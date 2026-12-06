@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
 import java.util.Locale;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -46,6 +47,10 @@ public record CelestialPort(String key, String title, String provider, int tier,
         String key = key(provider, name);
         return new CelestialPort(key, title, provider, tier, cost(key, tier), ResourceKey.create(Registries.DIMENSION,
                 new ResourceLocation("retrofit", "legacy_dim_" + realId)));
+    }
+    /** The 1.7.10 dimension number behind a world; see {@link LegacyDimensionId}. */
+    public static OptionalInt legacyId(ResourceKey<Level> dimension) {
+        return dimension == null ? OptionalInt.empty() : LegacyDimensionId.parse(dimension.location().toString());
     }
     public static CelestialPort missing(String key) {
         int tier = switch (key) { case "moon" -> 1; case "mars" -> 2; case "belt" -> 3; default -> throw new IllegalArgumentException(key); };

@@ -6,6 +6,8 @@ import dev.starbridge.compat.galacticraft.OriginalStarMap;
 import dev.starbridge.compat.rocketry.OriginalShipyard;
 import dev.starbridge.compat.vs.VsShipBackend.StorageBounds;
 import dev.starbridge.server.CoreRegistry;
+import dev.starbridge.station.StationLink;
+import dev.starbridge.station.StationVoyage;
 import dev.starbridge.voyage.DriveEconomy;
 import dev.starbridge.voyage.Voyages;
 
@@ -116,6 +118,15 @@ public final class OrbitModule {
         return cabin != null && cabin.matches(core)
                 ? Optional.of(cabin.bounds())
                 : Optional.empty();
+    }
+
+    /**
+     * The area a landing site must keep clear: the whole cabin for a ship that lands, an Advanced
+     * Rocketry rocket for a station, which stays in orbit and sends rockets down instead.
+     */
+    public static StorageBounds landingFootprint(ShipCoreBlockEntity core) {
+        if (StationLink.onStation(core)) return StationLink.ROCKET_FOOTPRINT;
+        return cabinBounds(core).orElseThrow(() -> new IllegalStateException("orbit.starbridge.board"));
     }
 
     private static ServerLevel level(ShipCoreBlockEntity core) {
@@ -487,14 +498,16 @@ public final class OrbitModule {
                 || !core.authorized(pilot) || !aboard(pilot, core)) {
             throw new IllegalStateException("orbit.starbridge.board");
         }
-        if (cabinBounds(core).filter(site.hull::equals).isEmpty()) {
+        if (!site.hull.equals(landingFootprint(core))) {
             throw new IllegalStateException("orbit.starbridge.landing_hull_changed");
         }
         if (!OrbitalFlight.canEnter(flight.pose, OrbitalFlight.body(flight.to))) {
             throw new IllegalStateException("orbit.starbridge.approach_required");
         }
         var close = frame(flight, core, ledger, false, true, "");
-        Voyages.land(pilot, core, flight.from, flight.to, site.level, site.anchor(), flight.costFactor);
+        if (StationLink.onStation(core))
+            StationVoyage.arrive(pilot, core, flight.from, flight.to, flight.costFactor, site.level, site.anchor());
+        else Voyages.land(pilot, core, flight.from, flight.to, site.level, site.anchor(), flight.costFactor);
         complete(server, site.id);
         OrbitWire.send(pilot, close);
         return true;
@@ -659,7 +672,8 @@ public final class OrbitModule {
      */
     private static void emergencyReturn(MinecraftServer server, OrbitLedger ledger, OrbitLedger.Leg flight,
                                         ShipCoreBlockEntity core, Console console) {
-        int lost = breach(core);
+        // A station is a home base, not a cargo hold: it turns back without losing its stores.
+        int lost = StationLink.onStation(core) ? 0 : breach(core);
         var captain = server.getPlayerList().getPlayer(flight.captain);
         if (captain != null && lost > 0)
             captain.sendSystemMessage(net.minecraft.network.chat.Component.translatable("orbit.starbridge.cargo_lost", lost));

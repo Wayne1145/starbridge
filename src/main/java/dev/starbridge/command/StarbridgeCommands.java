@@ -5,16 +5,20 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import dev.starbridge.block.ShipCoreBlockEntity;
+import dev.starbridge.compat.legacy.LegacyContract;
+import dev.starbridge.compat.rocketry.StationProbe;
 import dev.starbridge.flight.Vec3d;
 import dev.starbridge.server.AgentHttpServer;
 import dev.starbridge.server.CoreRegistry;
 import dev.starbridge.network.PilotModule;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -70,7 +74,32 @@ public final class StarbridgeCommands {
                     c.getSource().sendSuccess(() -> Component.translatable("starbridge.command.agent_stopped"), true);
                     return 1;
                 })))
+            // Operator probes for Advanced Rocketry stations and rockets; see StationProbe.
+            .then(Commands.literal("station").requires(source -> source.hasPermission(2))
+                .then(Commands.literal("info").executes(c -> probe(c, player -> StationProbe.info(player))))
+                .then(Commands.literal("orbit").then(port()
+                    .executes(c -> probe(c, player -> java.util.List.of(StationProbe.orbit(player, port(c))))))))
+            .then(Commands.literal("rocket").requires(source -> source.hasPermission(2))
+                .then(Commands.literal("target").then(port()
+                    .executes(c -> probe(c, player -> java.util.List.of(StationProbe.target(player, port(c))))))))
         );
+    }
+    @FunctionalInterface private interface Probe { java.util.List<String> run(ServerPlayer player) throws Exception; }
+    private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> port() {
+        return Commands.argument("port", StringArgumentType.string()).suggests((c, builder) ->
+                SharedSuggestionProvider.suggest(StationProbe.ports(c.getSource().getPlayerOrException()), builder));
+    }
+    private static String port(CommandContext<CommandSourceStack> context) { return StringArgumentType.getString(context, "port"); }
+    private static int probe(CommandContext<CommandSourceStack> context, Probe probe) throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        java.util.List<String> lines;
+        try { lines = probe.run(player); }
+        catch (Exception | LinkageError failure) {
+            Throwable cause = LegacyContract.cause(failure);
+            throw error(cause.getClass().getSimpleName() + ": " + cause.getMessage());
+        }
+        for (String line : lines) context.getSource().sendSuccess(() -> Component.literal(line), false);
+        return 1;
     }
     private static double d(CommandContext<CommandSourceStack> context, String key) { return DoubleArgumentType.getDouble(context, key); }
     private static int act(CommandContext<CommandSourceStack> context, CoreAction action) throws CommandSyntaxException {

@@ -52,7 +52,7 @@ final class LandingControl {
                         core.id(),
                         x,
                         z,
-                        OrbitModule.cabinBounds(core).orElseThrow(),
+                        OrbitModule.landingFootprint(core),
                         Voyages.approachTarget(core, target),
                         now);
         var active = jobs.values().stream()
@@ -78,7 +78,9 @@ final class LandingControl {
         job.reset(true, now);
         int upcoming = (int) jobs.values().stream().filter(survey -> survey.assemblyStorage != null).count();
         long retained = reservations.values().stream().filter(r -> r.survey.assemblyStorage != null).count();
-        if (upcoming + retained < MAX_ASSEMBLY_PREPARATIONS) {
+        // A station stays in orbit, so no physics ship is assembled for its landing site.
+        boolean station = dev.starbridge.server.CoreRegistry.find(ship).map(dev.starbridge.station.StationLink::onStation).orElse(false);
+        if (!station && upcoming + retained < MAX_ASSEMBLY_PREPARATIONS) {
             var source = pilot.serverLevel();
             int ordinal = (int) jobs.values().stream()
                     .filter(survey -> survey.assemblyStorage != null && survey.assemblyStorage.isIn(source)).count();

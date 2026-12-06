@@ -1,5 +1,7 @@
 # Starbridge 接手入口
 
+**2026-12-06 结构调整：空间站才是飞船。** 高级火箭的火箭保持原版实体，组装机不再被接管，卫星和空间站舱段的无人火箭可以正常发射。舰桥放在高级火箭空间站上时，整座空间站就是飞船：`station/StationLink` 找到所在空间站并把它登记为舱段，轨道飞行沿用 `OrbitModule`；到达后由 `station/StationVoyage` 扣航费、调用 `moveStationToBody` 入轨，并通过 `compat/rocketry/RocketRouting` 把火箭降落点写进站上火箭的空间站芯片。VS 飞船只在地面飞。旧的舱段跨维度流程（`CabinApproach`、`HullTransit`、`ArrivalDeck`、`OrbitSpace` 搬运、`RocketTransfer` 转舱）只用来走完旧存档里进行中的航程，新航程不会进入。管理员诊断命令：`/starbridge station info|orbit <目的地>`、`/starbridge rocket target <目的地>`。实机测试由用户统一进行。
+
 2026-11-27 火箭燃料热修已安装到用户测试实例。原物品 ID 保留，星航创造栏也显示该桶。专服模拟玩家已通过地面燃料源取桶，图形客户端待人工确认。项目其余工作保持暂停。[取液验证](../../docs/fuel-bucket-verification.json)
 
 **本机桌面归用户使用。** 保留 `.tools/no-local-game-clients` 和已停用的 Windows MCP 桌面控制助手。过往本机自动化曾导致鼠标周期性被锁。此工作站仅用后台构建、读档、单测及 `nogui` 专用服务器。当前实机测试由用户亲自进行。[工作规则](../../AGENTS.md)

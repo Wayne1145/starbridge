@@ -7,7 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class FlightPhaseTest {
     private static FlightPhase phase(boolean lifting, boolean orbit, boolean inSpace, boolean landing,
                                      boolean descending, boolean transfer) {
-        return FlightPhase.of(new FlightPhase.Signals(lifting, orbit, inSpace, landing, descending, transfer));
+        return FlightPhase.of(new FlightPhase.Signals(false, lifting, orbit, inSpace, landing, descending, transfer));
+    }
+
+    @Test
+    void aStationIsParkedOrInTransit() {
+        assertEquals(FlightPhase.IN_ORBIT, FlightPhase.of(new FlightPhase.Signals(true, false, false, true, false, false, false)));
+        assertEquals(FlightPhase.STATION_TRANSIT, FlightPhase.of(new FlightPhase.Signals(true, false, true, true, true, false, false)));
     }
 
     @Test

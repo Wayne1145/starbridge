@@ -33,6 +33,9 @@ public final class OriginalShipyard {
         ShipyardWire.register();
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOW, OriginalShipyard::use);
         RocketTransfer.register();
+        RocketRouting.register();
+        NativeWarp.register();
+        dev.starbridge.station.StationLink.register();
         OriginalShipyardFixture.register();
     }
 
@@ -43,12 +46,24 @@ public final class OriginalShipyard {
                 || !OriginalRocketApi.isConsole(event.getLevel().getBlockState(event.getPos())))
             return;
         if (event.getEntity() instanceof ServerPlayer player
-                && !ShipyardWire.permitted(player, event.getPos())) return;
+                && (!ShipyardWire.permitted(player, event.getPos()) || !crewed(player, event.getPos()))) return;
+        // The client cannot see the pad contents the server checks; it lets the server decide.
+        if (event.getLevel().isClientSide()) return;
         event.setCancellationResult(
                 InteractionResult.sidedSuccess(event.getLevel().isClientSide()));
         event.setCanceled(true);
         if (event.getEntity() instanceof ServerPlayer player)
             ShipyardWire.open(player, event.getPos());
+    }
+
+    /**
+     * Rockets stay Advanced Rocketry rockets: the assembler always opens its own screen. The
+     * Starbridge shipyard only reopens to finish a launch saved by an earlier version, which still
+     * turns its rocket into a cabin the old way.
+     */
+    static boolean crewed(ServerPlayer player, BlockPos console) {
+        var level = player.serverLevel();
+        return RocketTransfer.job(level, console) != null || RocketTransfer.recoverable(player, console) != null;
     }
 
     static void bind(ShipCoreBlockEntity core, BlockPos min, BlockPos max) {

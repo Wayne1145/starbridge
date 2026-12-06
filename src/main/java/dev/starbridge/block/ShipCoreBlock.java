@@ -61,7 +61,9 @@ public final class ShipCoreBlock extends BaseEntityBlock {
             var proof = core.learnFromCarried(held, player.getAbilities().instabuild);
             if (proof == ShipCoreBlockEntity.Proof.LEARNED) notice = Component.translatable("nav.starbridge.learned",core.navigationTier());
             else if (proof == ShipCoreBlockEntity.Proof.BOUND) notice = Component.translatable("nav.starbridge.proof.bound");
-            else if (core.addFuel(held, player)) notice = Component.translatable("nav.starbridge.charged",core.energy());
+            // The drive takes power only from a generator or cable (FE, or RF through Retrofit).
+            else if (net.minecraftforge.common.ForgeHooks.getBurnTime(held, null) > 0)
+                notice = Component.translatable("nav.starbridge.charge_by_power", core.energy());
             if (notice.getString().isEmpty()) dev.starbridge.voyage.VoyageNetwork.open(pilot,core);
             else dev.starbridge.voyage.VoyageNetwork.open(pilot,core,notice);
         }

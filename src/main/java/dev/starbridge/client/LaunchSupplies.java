@@ -7,11 +7,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
 
-/** Three different resources are consumed between starting the shipyard and reaching lunar orbit. */
+/** The four steps from a powered assembler to a station helm, each shown as three parts. */
 enum LaunchSupplies {
     ASSEMBLER("assembler", "minecraft:coal", "libvulpes:tile.coalgenerator", "advancedrocketry:rocketbuilder"),
     PROPELLANT("propellant", "advancedrocketry:item.bucketrocketfuel", "advancedrocketry:fueltank", "advancedrocketry:rocketbuilder"),
-    HELM("helm", "minecraft:charcoal", "starbridge:ship_core", "starbridge:navigation_slate");
+    STATION("station", "advancedrocketry:tile.stationassembler", "advancedrocketry:item.stationchip", "advancedrocketry:rocketbuilder"),
+    HELM("helm", "libvulpes:tile.coalgenerator", "starbridge:ship_core", "starbridge:navigation_slate");
 
     static final ResourceLocation GENERATOR = new ResourceLocation("libvulpes", "tile.coalgenerator");
     private final String label;
