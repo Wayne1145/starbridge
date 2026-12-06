@@ -19,6 +19,8 @@ final class ArrivalDeck {
     private static final class Check {
         ServerPlayer player;
         int since = -1, last = -1, attempts;
+        /** Stood on the deck at least once; from then on the player may walk off it. */
+        boolean footed;
     }
     static void clear() { checks.clear(); }
     static void forget(UUID voyage) { checks.remove(voyage); }
@@ -27,6 +29,7 @@ final class ArrivalDeck {
         var byPlayer = checks.computeIfAbsent(leg.id(), ignored -> new HashMap<>());
         var check = byPlayer.computeIfAbsent(player.getUUID(), ignored -> new Check());
         int now = destination.getServer().getTickCount();
+        if (check.player != player) check.footed = false;
         if (check.player != player || now - check.last > 10) {
             check.since = -1;
             check.attempts = 0;
@@ -34,7 +37,13 @@ final class ArrivalDeck {
         }
         check.last = now;
         var current = player.level() == destination ? HullTransit.toShipLocal(destination, leg.ship(), player.position()).orElse(null) : null;
-        if (current != null && supported(destination, leg.bounds(), current)) {
+        boolean onDeck = current != null && supported(destination, leg.bounds(), current);
+        if (onDeck) check.footed = true;
+        // The deck hold only rescues a player who fell through during loading. Once they stood on
+        // it, standing on ground anywhere in this world is a safe arrival, not a reason to pull back.
+        boolean walkedOff = !onDeck && check.footed && player.level() == destination
+                && (player.onGround() || player.isPassenger() || player.getAbilities().flying);
+        if (onDeck || walkedOff) {
             // Start the delivery observation after the destination inventory and fare are durable.
             if (!leg.committed()) return false;
             if (check.since < 0) check.since = now;
