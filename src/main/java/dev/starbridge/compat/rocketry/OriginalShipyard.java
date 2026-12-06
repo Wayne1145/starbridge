@@ -43,12 +43,34 @@ public final class OriginalShipyard {
                 || !OriginalRocketApi.isConsole(event.getLevel().getBlockState(event.getPos())))
             return;
         if (event.getEntity() instanceof ServerPlayer player
-                && !ShipyardWire.permitted(player, event.getPos())) return;
+                && (!ShipyardWire.permitted(player, event.getPos()) || !crewed(player, event.getPos()))) return;
+        // The client cannot see the pad contents the server checks; it lets the server decide.
+        if (event.getLevel().isClientSide()) return;
         event.setCancellationResult(
                 InteractionResult.sidedSuccess(event.getLevel().isClientSide()));
         event.setCanceled(true);
         if (event.getEntity() instanceof ServerPlayer player)
             ShipyardWire.open(player, event.getPos());
+    }
+
+    /**
+     * Starbridge takes over the assembler only for a crewed ship: a running or recoverable launch,
+     * or a helm on the pad. Satellites, station modules and other unmanned rockets keep Advanced
+     * Rocketry's own assembler screen.
+     */
+    static boolean crewed(ServerPlayer player, BlockPos console) {
+        var level = player.serverLevel();
+        if (RocketTransfer.job(level, console) != null || RocketTransfer.recoverable(player, console) != null) return true;
+        try {
+            var tile = OriginalRocketApi.builder(level.getBlockEntity(console)).orElse(null);
+            var pad = tile == null ? null : ShipyardHull.pad(OriginalRocketApi.bounds(tile, player, console));
+            if (pad == null) return false;
+            for (BlockPos cell : pad.cells())
+                if (level.isLoaded(cell) && level.getBlockEntity(cell) instanceof ShipCoreBlockEntity) return true;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException unavailable) {
+            return false;
+        }
+        return false;
     }
 
     static void bind(ShipCoreBlockEntity core, BlockPos min, BlockPos max) {
