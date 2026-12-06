@@ -41,14 +41,24 @@ public final class NavigationCalibration {
 
     private NavigationCalibration() {}
 
-    public static List<Entry> entries(ServerPlayer player) {
+    /**
+     * One entry per known proof. When several carried items match, a rocket still free for
+     * {@code core} wins over one already bound to another ship.
+     */
+    public static List<Entry> entries(ServerPlayer player, java.util.UUID core) {
         var held = new HashMap<ResourceLocation, Entry>();
+        var blocked = new java.util.HashSet<ResourceLocation>();
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
             if (!usableSlot(slot)) continue;
-            var found = OriginalNavigationTech.inspect(player.getInventory().getItem(slot));
+            var stack = player.getInventory().getItem(slot);
+            var found = OriginalNavigationTech.inspect(stack);
             if (found.isPresent()) {
                 var sample = found.get();
-                held.putIfAbsent(sample.item(), new Entry(sample, slot));
+                boolean bound = sample.rocket() && ShipCoreBlockEntity.boundElsewhere(stack, core);
+                if (!held.containsKey(sample.item()) || (!bound && blocked.contains(sample.item()))) {
+                    held.put(sample.item(), new Entry(sample, slot));
+                    if (bound) blocked.add(sample.item()); else blocked.remove(sample.item());
+                }
             }
         }
         var unlocked = OriginalWorkbenchNavigation.unlocked(player);

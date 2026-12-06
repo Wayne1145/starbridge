@@ -250,7 +250,7 @@ public final class VoyageNetwork {
             boolean here = from==null||from.key().equals(p.key());
             rows.add(new Row(p.key(),p.title(),p.provider(),p.tier(),here?0:DriveEconomy.fare(from.fareTo(p),cost),DriveEconomy.reserve(p.fare(),cost),here?0:dev.starbridge.orbit.OrbitModule.requiredEnergy(from,p,cost),Voyages.availability(core,from,p,settling)));
         }
-        return new Chart(core.id(),core.energy(),core.navigationTier(),core.agentAllowed(),core.pairedComputer(),core.attachedComputers().page(devicePage),List.copyOf(rows),NavigationCalibration.entries(player),notice,opensScreen,
+        return new Chart(core.id(),core.energy(),core.navigationTier(),core.agentAllowed(),core.pairedComputer(),core.attachedComputers().page(devicePage),List.copyOf(rows),NavigationCalibration.entries(player,core.id()),notice,opensScreen,
                 dev.starbridge.orbit.ShipRatings.last(core).map(ShipLine::of).orElse(ShipLine.UNMEASURED));
     }
     public static void open(ServerPlayer p,ShipCoreBlockEntity core) {
