@@ -24,6 +24,8 @@
 
 太空驾驶时，`client/orbit/OrbitScreen.java` 显示真实方块船体、可改绑的手动与巡航操控、速度和着陆仪，`client/orbit/HullMesh.java` 缓存船体模型。`orbit/OrbitWire.java` 传输操控和驾驶数据，`orbit/OrbitModule.java` 判定控制权、船员位置、受保护能源与进入大气的条件。`orbit/OrbitLedger.java` 持久化位置、速度和固定船舱。实测链接见 mem:verification。
 
+起飞后舱段先停在出发维度的建造上限（`transit/SurfaceDeparture`、`compat/rocketry/RocketTransfer`），`orbit/OrbitSpace.java` 在约 70 刻后把舱段、机器数据、舱内实体和船员搬进高级火箭太空维度 `retrofit:legacy_dim_-2`，`orbit/OrbitBerths.java` 按出发星球分区计算停泊坐标。着陆仍由 `CabinApproach` 在舱段所在维度（即太空）组装 VS 船。系统属性 `starbridge.orbitDimension` 可改维度或设为 `none`。
+
 `OriginalShipyard` 绑定原机交互与舱区。`ShipyardWire` 校验界面操作与距离。`RocketTransfer` 在原机实际打包前封存当时的货物，在原生发射后对照原火箭存储，展开唯一固定舱。`ShipyardHull` 保存机器和连接方块状态。`client/shipyard/ShipyardScreen.java` 展示可切层旋转的船坞界面。`OriginalShipyardFixture` 是仅隔离存档开启的原包专服回归。
 
 首次使用航图终端时，`voyage/NavigationSlate.java` 请求打开 `client/FirstFlightScreen.java`。两页图解指向自己的舰桥和原发射台，使用键文字取自当前绑定。测试用种子补正单独位于 `qa/retrofit-lunar-seed`。
