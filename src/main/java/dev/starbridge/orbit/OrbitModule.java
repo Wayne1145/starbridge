@@ -160,6 +160,11 @@ public final class OrbitModule {
         return leg(core) != null;
     }
 
+    /** A landing site is being surveyed, confirmed or held for this ship. */
+    public static boolean landingPending(UUID id) {
+        return LandingControl.pending(id);
+    }
+
     public static boolean manualClaimed(ShipCoreBlockEntity core) {
         var console = consoles.get(core.id());
         return console != null && console.manual;
