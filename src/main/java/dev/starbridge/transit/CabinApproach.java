@@ -8,6 +8,7 @@ import dev.starbridge.server.CoreRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.*;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -169,8 +170,12 @@ public final class CabinApproach extends SavedData {
             return;
         }
         int tick = server.getTickCount();
-        if (!assemblySettled(assembledAt.computeIfAbsent(leg.core, ignored -> tick), tick)) {
+        int since = tick - assembledAt.computeIfAbsent(leg.core, ignored -> tick);
+        if (!assemblySettled(tick - since, tick)) {
             reportHandoff(leg, "waiting for VS to finish assembly");
+            // The orbit helm has closed by now; tell the crew on the action bar why the ship holds still.
+            if (since % 20 < 5) tellCrew(server, from, leg, Component.translatable("nav.starbridge.landing.assembling",
+                    (ASSEMBLY_SETTLE_TICKS - since + 19) / 20));
             return;
         }
         reportHandoff(leg, "VS ship and console ready");
@@ -217,6 +222,13 @@ public final class CabinApproach extends SavedData {
         approaches.remove(leg.core);assembledAt.remove(leg.core);
         reportedHandoffs.remove(leg.core);
         setDirty();
+    }
+
+    private static void tellCrew(MinecraftServer server, ServerLevel level, Approach leg, Component message) {
+        for (Rider rider : leg.crew) {
+            ServerPlayer person = server.getPlayerList().getPlayer(rider.id);
+            if (person != null && person.level() == level) person.displayClientMessage(message, true);
+        }
     }
 
     static boolean assemblySettled(int assembledTick, int now) {
