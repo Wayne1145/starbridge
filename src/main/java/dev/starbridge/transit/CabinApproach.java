@@ -58,7 +58,7 @@ public final class CabinApproach extends SavedData {
     public static void begin(ServerPlayer pilot, ShipCoreBlockEntity core,StorageBounds bounds,ServerLevel destination,Vec3 berth,String route,int fare) {
         ServerLevel source = pilot.serverLevel();
         if (!VS.probe().available()) throw new IllegalStateException("nav.starbridge.flight.physics");
-        if (source == destination || core.getLevel()!=source || !core.authorized(pilot) || core.originalRocket()==null || get(source.getServer()).approaches.containsKey(core.id()))
+        if (core.getLevel()!=source || !core.authorized(pilot) || core.originalRocket()==null || get(source.getServer()).approaches.containsKey(core.id()))
             throw new IllegalStateException("An original ship with a clear approach is required");
         HullTransit.checkExtent(bounds);
         Set<BlockPos> blocks = cabinBlocks(source,bounds);
@@ -152,7 +152,7 @@ public final class CabinApproach extends SavedData {
             put(new Approach(leg.core,leg.rocket,leg.pilot,leg.from,leg.to,moved.getBlockPos(),leg.berth,leg.route,leg.fare,physical.get().shipId(),crew),server);
             return;
         }
-        if(VS.belongsTo(to,leg.ship)) { releaseStorage(leg.core); dev.starbridge.orbit.OrbitModule.complete(server,leg.core); approaches.remove(leg.core);assembledAt.remove(leg.core);reportedHandoffs.remove(leg.core);setDirty();return; }
+        if(from!=to && VS.belongsTo(to,leg.ship)) { releaseStorage(leg.core); dev.starbridge.orbit.OrbitModule.complete(server,leg.core); approaches.remove(leg.core);assembledAt.remove(leg.core);reportedHandoffs.remove(leg.core);setDirty();return; }
         var consoleChunk = new ChunkPos(leg.console);
         var loaded = from.getChunkSource().getChunkNow(consoleChunk.x, consoleChunk.z);
         if (loaded == null) {
@@ -217,11 +217,40 @@ public final class CabinApproach extends SavedData {
                 person.teleportTo(from,pos.x,pos.y,pos.z,r.yaw,r.pitch);person.setDeltaMovement(Vec3.ZERO);person.fallDistance=0;
             }
         }
-        HullTransit.begin(core,pilot,to,leg.berth,leg.route,leg.fare);
+        if (from == to) descend(server, leg, core, from);
+        else HullTransit.begin(core,pilot,to,leg.berth,leg.route,leg.fare);
         dev.starbridge.orbit.OrbitModule.complete(server,leg.core);
         approaches.remove(leg.core);assembledAt.remove(leg.core);
         reportedHandoffs.remove(leg.core);
         setDirty();
+    }
+
+    /**
+     * Landing on the world the cabin already floats above, e.g. an emergency return when the crew
+     * could not enter space: there is no dimension passage, the parked ship moves down within its level.
+     */
+    private static void descend(MinecraftServer server, Approach leg, ShipCoreBlockEntity core, ServerLevel level) {
+        var ship = VS.inspectById(level, leg.ship).orElseThrow(() -> new IllegalStateException("Ship is not loaded"));
+        var bounds = VS.storageBoundsById(level, leg.ship).orElseThrow(() -> new IllegalStateException("Ship has no physical hull"));
+        Vec3 origin = new Vec3(ship.position().x(), ship.position().y(), ship.position().z());
+        Vec3 berth = BerthPlanner.find(level, level, leg.ship, bounds, origin, leg.berth, leg.route.equals("home"), VS);
+        Vec3 shift = berth.subtract(origin);
+        // The teleport keeps the rotation, so every deck position moves by the same offset.
+        Map<UUID, Vec3> spots = new HashMap<>();
+        for (Rider rider : leg.crew) HullTransit.toWorld(level, leg.ship, rider.local).ifPresent(at -> spots.put(rider.id, at.add(shift)));
+        UUID receipt = UUID.nameUUIDFromBytes(("starbridge-descent:" + leg.core + ":" + leg.ship).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        if (!core.payForPassage(receipt, leg.fare)) throw new IllegalStateException("orbit.starbridge.landing_low_energy");
+        VS.transfer(level, level, leg.ship, new VsShipBackend.Vector(berth.x, berth.y, berth.z));
+        for (Rider rider : leg.crew) {
+            ServerPlayer person = server.getPlayerList().getPlayer(rider.id);
+            Vec3 spot = spots.get(rider.id);
+            if (person == null || spot == null || person.level() != level) continue;
+            person.teleportTo(level, spot.x, spot.y, spot.z, rider.yaw, rider.pitch);
+            person.setDeltaMovement(Vec3.ZERO);
+            person.fallDistance = 0;
+            dev.starbridge.voyage.Voyages.arrived(person, leg.route, receipt);
+        }
+        Starbridge.LOGGER.info("Cabin {} descended within {} to {}", leg.core, level.dimension().location(), BlockPos.containing(berth).toShortString());
     }
 
     private static void tellCrew(MinecraftServer server, ServerLevel level, Approach leg, Component message) {
