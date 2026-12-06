@@ -111,7 +111,12 @@ public final class PilotModule {
             return;
         }
         long tick = now(player.getServer());
-        if (!PilotInputPolicy.acceptsTick(tick, session.lastInput)) return;
+        // Hold and Brake skip the two-tick spacing: jitter can deliver them in the same server tick
+        // as the Drive before them, and dropping one leaves the ship moving.
+        boolean stopping = packet.action() == Action.HOLD || packet.action() == Action.BRAKE;
+        if (stopping ? !PilotInputPolicy.acceptsStop(tick, session.lastStop)
+                : !PilotInputPolicy.acceptsTick(tick, session.lastInput)) return;
+        if (stopping) session.lastStop = tick;
         session.lastInput = tick;
         ShipCoreBlockEntity core = CoreRegistry.find(session.coreId).orElse(null);
         String denial = validate(player, core);
@@ -244,6 +249,7 @@ public final class PilotModule {
         final UUID coreId;
         long lastInput;
         long lastHeartbeat;
+        long lastStop = Long.MIN_VALUE;
         String notice = "";
         Session(UUID coreId, long tick) { this.coreId = coreId; lastHeartbeat = tick; lastInput = tick - 2; }
     }
