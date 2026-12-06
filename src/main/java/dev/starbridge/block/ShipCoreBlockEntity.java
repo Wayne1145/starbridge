@@ -433,7 +433,10 @@ public final class ShipCoreBlockEntity extends BlockEntity {
         status.put("dimension", level == null ? "" : level.dimension().location().toString());
         status.put("energy", energy());
         status.put("navigationTier", navigationTier);
-        if (level instanceof ServerLevel) status.put("orbit", dev.starbridge.orbit.OrbitModule.status(this));
+        if (level instanceof ServerLevel server) {
+            status.put("phase", dev.starbridge.transit.FlightPhase.of(server.getServer(), this).name());
+            status.put("orbit", dev.starbridge.orbit.OrbitModule.status(this));
+        }
         status.put("capacity", energy.getMaxEnergyStored());
         status.put("mode", launch.pending() ? "LAUNCHING" : manualAcceleration == null ? autopilot.mode().name() : "MANUAL");
         status.put("launchPending", launch.pending());

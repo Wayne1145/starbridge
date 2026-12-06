@@ -33,6 +33,9 @@ public final class SurfaceLiftChunks {
 
     private SurfaceLiftChunks() {}
 
+    /** The native assembler is still lifting this core's hull. */
+    static boolean lifting(UUID core) { return pending.containsKey(core); }
+
     private static final class Request {
         final ServerLevel level;
         final UUID core, pilot;

@@ -46,6 +46,8 @@ public final class CabinApproach extends SavedData {
     static final int ASSEMBLY_SETTLE_TICKS = 70;
     private int lastPassageTick = -1;
     private CabinApproach() {}
+    /** This core's cabin is being assembled and settled for its descent. */
+    public static boolean approaching(MinecraftServer server, UUID core) { return get(server).approaches.containsKey(core); }
     public static void register() { MinecraftForge.EVENT_BUS.addListener(CabinApproach::tick); }
     private static CabinApproach get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(CabinApproach::load,CabinApproach::new,"starbridge_physical_approaches");
