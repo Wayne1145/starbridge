@@ -8,6 +8,9 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 4
 
+[*.java]
+max_line_length = 160
+
 [*.{json,yml,yaml}]
 indent_size = 2
 
