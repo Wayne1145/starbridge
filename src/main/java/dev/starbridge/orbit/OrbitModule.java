@@ -493,6 +493,10 @@ public final class OrbitModule {
         return true;
     }
 
+    static boolean hasConsole(UUID id) {
+        return consoles.containsKey(id);
+    }
+
     /** The cabin moved into the orbital dimension: keep its machinery loaded and its hull survey current. */
     static void relocated(ShipCoreBlockEntity moved, StorageBounds box) {
         var id = moved.id();

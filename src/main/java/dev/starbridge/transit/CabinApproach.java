@@ -34,6 +34,15 @@ public final class CabinApproach extends SavedData {
     private static final int CHUNK_REQUESTS_PER_TICK = 4;
     private final Map<UUID, ApproachChunks> warming = new LinkedHashMap<>();
     private final Map<UUID, String> reportedHandoffs = new HashMap<>();
+    /** Server tick at which each cabin became a VS ship; not saved, a restart starts the wait again. */
+    private final Map<UUID, Integer> assembledAt = new HashMap<>();
+    /**
+     * VS 2.4.11 pauses chunk updates for the level's players after assembly and resumes them once
+     * the hull's chunks tick, or after 60 ticks. The resume goes only to players still in that
+     * level. A cabin that leaves sooner keeps those updates queued on its crew's clients: the hull
+     * shows as scattered blocks and VS blocks sideways walking against the "unloaded" ship.
+     */
+    static final int ASSEMBLY_SETTLE_TICKS = 70;
     private int lastPassageTick = -1;
     private CabinApproach() {}
     public static void register() { MinecraftForge.EVENT_BUS.addListener(CabinApproach::tick); }
@@ -69,6 +78,7 @@ public final class CabinApproach extends SavedData {
         catch (RuntimeException e) { Starbridge.LOGGER.error("Cabin {} assembly interrupted; preserving approach and original hull identity",id,e); throw e; }
         var moved=crew.stream().map(r->new Rider(r.id,r.local.add(assembled.dx(),assembled.dy(),assembled.dz()),r.yaw,r.pitch)).toList();
         entry=new Approach(id,original,pilot.getUUID(),sourceKey,targetKey,old.offset(assembled.dx(),assembled.dy(),assembled.dz()),berth,route,fare,assembled.shipId(),moved);
+        data.assembledAt.put(id, source.getServer().getTickCount());
         data.put(entry,source.getServer());
         for (Rider rider : moved) {
             ServerPlayer person = source.getServer().getPlayerList().getPlayer(rider.id);
@@ -130,7 +140,7 @@ public final class CabinApproach extends SavedData {
         if(leg.ship==0) {
             if(from.getBlockEntity(leg.console) instanceof ShipCoreBlockEntity core && core.id().equals(leg.core) && core.originalRocket()!=null) {
                 // The pre-assembly world save survived; allow the pilot to request the approach again.
-                approaches.remove(leg.core);setDirty();return;
+                approaches.remove(leg.core);assembledAt.remove(leg.core);setDirty();return;
             }
             // If VS moved the blocks before the result was recorded, rediscover the actual moved console.
             ShipCoreBlockEntity moved=CoreRegistry.find(leg.core).orElse(null);
@@ -141,7 +151,7 @@ public final class CabinApproach extends SavedData {
             put(new Approach(leg.core,leg.rocket,leg.pilot,leg.from,leg.to,moved.getBlockPos(),leg.berth,leg.route,leg.fare,physical.get().shipId(),crew),server);
             return;
         }
-        if(VS.belongsTo(to,leg.ship)) { releaseStorage(leg.core); dev.starbridge.orbit.OrbitModule.complete(server,leg.core); approaches.remove(leg.core);reportedHandoffs.remove(leg.core);setDirty();return; }
+        if(VS.belongsTo(to,leg.ship)) { releaseStorage(leg.core); dev.starbridge.orbit.OrbitModule.complete(server,leg.core); approaches.remove(leg.core);assembledAt.remove(leg.core);reportedHandoffs.remove(leg.core);setDirty();return; }
         var consoleChunk = new ChunkPos(leg.console);
         var loaded = from.getChunkSource().getChunkNow(consoleChunk.x, consoleChunk.z);
         if (loaded == null) {
@@ -158,6 +168,11 @@ public final class CabinApproach extends SavedData {
             reportHandoff(leg, "waiting for VS to load the ship");
             return;
         }
+        int tick = server.getTickCount();
+        if (!assemblySettled(assembledAt.computeIfAbsent(leg.core, ignored -> tick), tick)) {
+            reportHandoff(leg, "waiting for VS to finish assembly");
+            return;
+        }
         reportHandoff(leg, "VS ship and console ready");
         if(!core.authorized(pilot) || pilot.level()!=from) return;
         List<ServerPlayer> passengers = new ArrayList<>(leg.crew.size());
@@ -170,7 +185,6 @@ public final class CabinApproach extends SavedData {
             passengers.add(passenger);
         }
         var bounds = VS.storageBoundsById(from, leg.ship).orElseThrow();
-        int tick = server.getTickCount();
         if (ApproachChunks.helps(bounds)) {
             var job = warming.get(leg.core);
             if (job == null) {
@@ -200,9 +214,13 @@ public final class CabinApproach extends SavedData {
         }
         HullTransit.begin(core,pilot,to,leg.berth,leg.route,leg.fare);
         dev.starbridge.orbit.OrbitModule.complete(server,leg.core);
-        approaches.remove(leg.core);
+        approaches.remove(leg.core);assembledAt.remove(leg.core);
         reportedHandoffs.remove(leg.core);
         setDirty();
+    }
+
+    static boolean assemblySettled(int assembledTick, int now) {
+        return now - assembledTick >= ASSEMBLY_SETTLE_TICKS;
     }
 
     private void reportHandoff(Approach leg, String status) {

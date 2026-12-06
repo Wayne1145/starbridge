@@ -105,6 +105,8 @@
   "orbit.starbridge.go_around": "复飞",
   "orbit.starbridge.going_around": "正在离开着陆航线",
   "orbit.starbridge.entered_space": "已离开大气层，进入太空轨道",
+  "orbit.starbridge.space_needs_air": "暂不进入太空：太空没有空气。请给密封舱里的供氧器充氧，或让所有船员穿上高级火箭太空服",
+  "orbit.starbridge.space_creatures": "暂不进入太空：舱内的动物在太空里没有空气。本次会留在出发星球上空飞行，或先把动物送下船",
   "orbit.starbridge.site_void": "缺少着陆地面",
   "orbit.starbridge.site_pending": "正在测绘地形…",
   "orbit.starbridge.site_busy": "等待测绘名额",
