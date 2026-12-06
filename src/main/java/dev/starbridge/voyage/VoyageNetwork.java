@@ -242,7 +242,7 @@ public final class VoyageNetwork {
             && core.id().equals(player.getPersistentData().getUUID("starbridge:selected_core"));
     }
     private static Chart view(ServerPlayer player,ShipCoreBlockEntity core,Component notice,int devicePage,boolean opensScreen) {
-        var from=OriginalStarMap.byLevel(player.serverLevel());
+        var from=Voyages.origin(core);
         boolean settling = HullTransit.inProgress(player.serverLevel().getServer(), core.id());
         List<Row> rows=new ArrayList<>();
         double cost = dev.starbridge.orbit.ShipRatings.last(core).map(dev.starbridge.orbit.ShipRating::costFactor).orElse(1.0);
@@ -261,6 +261,9 @@ public final class VoyageNetwork {
         open(p,core,Component.empty());
     }
     public static void open(ServerPlayer p,ShipCoreBlockEntity core,Component notice) {
+        if (!permitted(p,core)) return;
+        try { dev.starbridge.station.StationLink.bind(core); }
+        catch (IllegalArgumentException tooLarge) { notice = Component.translatable("orbit.starbridge.bounds"); }
         if (permitted(p,core)) CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), view(p,core,notice,0,true));
     }
 

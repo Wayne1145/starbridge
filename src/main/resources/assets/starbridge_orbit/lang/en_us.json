@@ -60,10 +60,10 @@
   "orbit.starbridge.cruise": "Engage cruise",
   "orbit.starbridge.brake": "Brake",
   "orbit.starbridge.cockpit": "Flight view",
-  "orbit.starbridge.landing": "Landing display",
+  "orbit.starbridge.landing": "Orbit display",
   "orbit.starbridge.leave": "Return to cabin",
   "orbit.starbridge.leave_tip": "Walk around your ship. Use the bridge again to resume the view.",
-  "orbit.starbridge.touchdown": "Begin landing",
+  "orbit.starbridge.touchdown": "Enter orbit",
   "orbit.starbridge.retry_survey": "Retry survey",
   "orbit.starbridge.retry_survey_tip": "Retry this berth or choose another on the map.",
   "orbit.starbridge.landing_survey_timeout": "Terrain loading timed out. Retry the survey or choose another berth.",
@@ -73,7 +73,7 @@
   "orbit.starbridge.speed": "%s u/s",
   "orbit.starbridge.distance": "%s u to target",
   "orbit.starbridge.engine": "%s FE available",
-  "orbit.starbridge.chart_hint": "Click anywhere on the chart to survey the ground there. Surveyed areas fill in on this chart.",
+  "orbit.starbridge.chart_hint": "Click the chart to choose where your rockets will land. Surveyed areas fill in on this chart; enter orbit once the site is clear.",
   "orbit.starbridge.north": "N ↑",
   "orbit.starbridge.home_port": "Recorded home berth",
   "orbit.starbridge.coords": "X %s  ·  Z %s",
@@ -137,5 +137,6 @@
   "orbit.starbridge.emergency": "Hull integrity lost. Part of the cabin cargo was lost through the breach; emergency return to the port of departure, and the fare is charged on landing.",
   "orbit.starbridge.cargo_lost": "%s items of cabin cargo were lost through the hull breach.",
   "orbit.starbridge.measuring": "Measuring the hull. Wait a moment, then launch again.",
-  "orbit.starbridge.capacity": "This route needs more drive energy than the core can hold. Add Advanced Rocketry fuel tanks to the ship."
+  "orbit.starbridge.capacity": "This route needs more drive energy than the core can hold. Add Advanced Rocketry fuel tanks to the ship.",
+  "orbit.starbridge.station_arrived": "The station now orbits %s. Rockets leaving it with its station chip land at %s, %s."
 }

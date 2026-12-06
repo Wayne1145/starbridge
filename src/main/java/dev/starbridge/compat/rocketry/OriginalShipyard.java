@@ -33,6 +33,9 @@ public final class OriginalShipyard {
         ShipyardWire.register();
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOW, OriginalShipyard::use);
         RocketTransfer.register();
+        RocketRouting.register();
+        NativeWarp.register();
+        dev.starbridge.station.StationLink.register();
         OriginalShipyardFixture.register();
     }
 
@@ -54,23 +57,13 @@ public final class OriginalShipyard {
     }
 
     /**
-     * Starbridge takes over the assembler only for a crewed ship: a running or recoverable launch,
-     * or a helm on the pad. Satellites, station modules and other unmanned rockets keep Advanced
-     * Rocketry's own assembler screen.
+     * Rockets stay Advanced Rocketry rockets: the assembler always opens its own screen. The
+     * Starbridge shipyard only reopens to finish a launch saved by an earlier version, which still
+     * turns its rocket into a cabin the old way.
      */
     static boolean crewed(ServerPlayer player, BlockPos console) {
         var level = player.serverLevel();
-        if (RocketTransfer.job(level, console) != null || RocketTransfer.recoverable(player, console) != null) return true;
-        try {
-            var tile = OriginalRocketApi.builder(level.getBlockEntity(console)).orElse(null);
-            var pad = tile == null ? null : ShipyardHull.pad(OriginalRocketApi.bounds(tile, player, console));
-            if (pad == null) return false;
-            for (BlockPos cell : pad.cells())
-                if (level.isLoaded(cell) && level.getBlockEntity(cell) instanceof ShipCoreBlockEntity) return true;
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException unavailable) {
-            return false;
-        }
-        return false;
+        return RocketTransfer.job(level, console) != null || RocketTransfer.recoverable(player, console) != null;
     }
 
     static void bind(ShipCoreBlockEntity core, BlockPos min, BlockPos max) {

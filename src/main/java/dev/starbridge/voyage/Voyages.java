@@ -5,8 +5,8 @@ import dev.starbridge.orbit.HelmIssuer;
 import dev.starbridge.block.ShipCoreBlockEntity;
 import dev.starbridge.compat.galacticraft.CelestialPort;
 import dev.starbridge.compat.galacticraft.OriginalStarMap;
-import dev.starbridge.compat.vs.VsShipBackend;
 import dev.starbridge.orbit.OrbitModule;
+import dev.starbridge.station.StationLink;
 import dev.starbridge.transit.HullTransit;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -19,8 +19,7 @@ import java.util.UUID;
 
 /** All normal ship, computer and agent itineraries resolve against the original world's live registry. */
 public final class Voyages {
-    public enum Availability { READY, CURRENT, MISSING_WORLD, UNKNOWN_PORT, ASSEMBLY, TECHNOLOGY, FUEL, SETTLING, MEASURING, CAPACITY }
-    private static final VsShipBackend SHIPS = new VsShipBackend();
+    public enum Availability { READY, CURRENT, MISSING_WORLD, UNKNOWN_PORT, ASSEMBLY, TECHNOLOGY, FUEL, SETTLING, MEASURING, CAPACITY, STATION }
     private Voyages() {}
 
     static Availability availability(ShipCoreBlockEntity core, CelestialPort from, CelestialPort target, boolean settling) {
@@ -28,7 +27,7 @@ public final class Voyages {
         if (from == null) return Availability.UNKNOWN_PORT;
         if (target.key().equals(from.key())) return Availability.CURRENT;
         if (settling) return Availability.SETTLING;
-        if (core.originalRocket() == null) return Availability.ASSEMBLY;
+        if (!StationLink.onStation(core)) return Availability.STATION;
         if (core.navigationTier() < target.tier()) return Availability.TECHNOLOGY;
         var rating = dev.starbridge.orbit.ShipRatings.request(core);
         if (rating.isEmpty()) return Availability.MEASURING;
@@ -37,9 +36,19 @@ public final class Voyages {
         if (core.energy() < launch) return Availability.FUEL;
         return Availability.READY;
     }
+    /**
+     * Where a voyage from this helm starts: the world its station orbits, or for a helm elsewhere
+     * the world it stands in (which can only fly on the surface).
+     */
+    public static CelestialPort origin(ShipCoreBlockEntity core) {
+        if (!(core.getLevel() instanceof ServerLevel source)) return null;
+        var station = StationLink.of(core);
+        if (station.isPresent()) return StationLink.port(source.getServer(), station.get());
+        return OriginalStarMap.byLevel(source);
+    }
     public static Map<String,Object> chart(ShipCoreBlockEntity core) {
         if (!(core.getLevel() instanceof ServerLevel source)) return Map.of();
-        var from = OriginalStarMap.byLevel(source);
+        var from = origin(core);
         boolean settling = HullTransit.inProgress(source.getServer(), core.id());
         Map<String,Object> routes = new LinkedHashMap<>();
         double cost = dev.starbridge.orbit.ShipRatings.last(core).map(dev.starbridge.orbit.ShipRating::costFactor).orElse(1.0);
@@ -77,25 +86,16 @@ public final class Voyages {
         ServerLevel source = captain.serverLevel();
         if (!captain.isAlive() || captain.isSpectator() || !core.authorized(captain) || core.getLevel()!=source || !core.loadedForControl())
             throw new IllegalStateException("nav.starbridge.flight.board");
-        CelestialPort from = OriginalStarMap.byLevel(source);
+        // Only a space station crosses space. A physics ship stays a surface craft.
+        StationLink.bind(core);
+        CelestialPort from = origin(core);
         CelestialPort target = OriginalStarMap.ports(source.getServer()).get(name);
         if (target==null) throw new IllegalArgumentException("orbit.starbridge.choose");
         var state = availability(core, from, target, HullTransit.inProgress(source.getServer(), core.id()));
         if (state != Availability.READY) throw new IllegalStateException("nav.starbridge.state." + state.name().toLowerCase(java.util.Locale.ROOT));
-        var fixed = OrbitModule.cabinBounds(core);
-        var physics = SHIPS.probe().available() ? SHIPS.inspect(source,core.getBlockPos()) : java.util.Optional.<VsShipBackend.Snapshot>empty();
-        if (physics.isEmpty() && (fixed.isEmpty() || !OrbitModule.aboard(captain,core))) throw new IllegalStateException("nav.starbridge.flight.board");
-        if (physics.isPresent() && !HullTransit.isAboard(captain,core)) throw new IllegalStateException("nav.starbridge.flight.board");
-        if (from.key().equals("home")) {
-            Vec3 berth = physics.map(s -> new Vec3(s.position().x(),s.position().y(),s.position().z())).orElse(Vec3.atCenterOf(core.getBlockPos()).add(0,16,0));
-            VoyageLog log = VoyageLog.get(source.getServer());
-            if (physics.isPresent() || log.home(core.id()) == null) log.rememberHome(core.id(),berth);
-        }
-        if (physics.isPresent() && !dev.starbridge.transit.SurfaceLiftChunks.ready(captain, core, physics.get().shipId(), name, automatic, issuer)) return;
-        // Rate the hull as it stands, before a physical ship lifts into its orbital cabin.
+        if (OrbitModule.cabinBounds(core).isEmpty() || !OrbitModule.aboard(captain,core)) throw new IllegalStateException("nav.starbridge.flight.board");
         var rating = dev.starbridge.orbit.ShipRatings.request(core).orElseThrow(() -> new IllegalStateException("orbit.starbridge.measuring"));
-        ShipCoreBlockEntity cabin = physics.isPresent() ? dev.starbridge.transit.SurfaceDeparture.lift(captain,core) : core;
-        OrbitModule.begin(captain, cabin, from.key(), target.key(), automatic, issuer, rating);
+        OrbitModule.begin(captain, core, from.key(), target.key(), automatic, issuer, rating);
     }
 
     /** The FE a landing on this route debits this ship, at its latest rating, exactly as {@link #land} charges it. */
@@ -111,6 +111,8 @@ public final class Voyages {
         if (target == null || target.dimension() == null || server.getLevel(target.dimension()) == null)
             throw new IllegalStateException("orbit.starbridge.unavailable");
         Vec3 home = targetKey.equals("home") ? VoyageLog.get(server).home(core.id()) : null;
+        // A station's rockets land around the world spawn; the chart shows offsets from it.
+        if (targetKey.equals("home") && StationLink.onStation(core)) home = Vec3.atBottomCenterOf(server.overworld().getSharedSpawnPos());
         if (targetKey.equals("home") && home == null) throw new IllegalStateException("orbit.starbridge.site_unavailable");
         return new ApproachTarget(server.getLevel(target.dimension()), home);
     }

@@ -103,7 +103,8 @@ public final class FirstFlightScreen extends EquipmentAccessScreen {
     }
 
     private void initSupplies() {
-        int width = (panelWidth - 28) / 3;
+        int count = LaunchSupplies.values().length;
+        int width = (panelWidth - 20 - 3 * (count - 1)) / count;
         for (var stage : LaunchSupplies.values()) {
             addRenderableWidget(Button.builder(stage.title(), button -> { supply = stage; rebuildWidgets(); })
                     .bounds(left + 10 + stage.ordinal() * (width + 3), top + 49, width, 17).build()).active = supply != stage;

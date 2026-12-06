@@ -60,10 +60,10 @@
   "orbit.starbridge.cruise": "自动巡航",
   "orbit.starbridge.brake": "制动",
   "orbit.starbridge.cockpit": "驾驶视角",
-  "orbit.starbridge.landing": "着陆仪",
+  "orbit.starbridge.landing": "入轨仪",
   "orbit.starbridge.leave": "返回船舱",
   "orbit.starbridge.leave_tip": "离开驾驶席后可在船上走动。再次使用舰桥即可继续驾驶。",
-  "orbit.starbridge.touchdown": "开始降落",
+  "orbit.starbridge.touchdown": "进入轨道",
   "orbit.starbridge.retry_survey": "重新测绘",
   "orbit.starbridge.retry_survey_tip": "重新测绘当前泊位，也可在地图上改选。",
   "orbit.starbridge.landing_survey_timeout": "地形加载超时。请重新测绘或改选泊位。",
@@ -73,7 +73,7 @@
   "orbit.starbridge.speed": "速度 %s 单位/秒",
   "orbit.starbridge.distance": "距离 %s 单位",
   "orbit.starbridge.engine": "可用 %s FE",
-  "orbit.starbridge.chart_hint": "点击图上任意位置勘测该处地面，勘测过的区域会显示在这张图上。",
+  "orbit.starbridge.chart_hint": "点击图上的位置，选择火箭的降落点。勘测过的区域会显示在图上；降落点空旷后即可进入轨道。",
   "orbit.starbridge.north": "北 ↑",
   "orbit.starbridge.home_port": "已记录的母港泊位",
   "orbit.starbridge.coords": "X %s  ·  Z %s",
@@ -137,5 +137,6 @@
   "orbit.starbridge.emergency": "船体完整度耗尽，舱内部分货物从破口丢失；正在紧急返回出发港，着陆时照常收取票价。",
   "orbit.starbridge.cargo_lost": "船体破损，舱内丢失了 %s 件货物。",
   "orbit.starbridge.measuring": "正在测量船体，请稍候再起航。",
-  "orbit.starbridge.capacity": "这条航线需要的驱动能量超过了核心容量。请在船上加装高级火箭的燃料罐。"
+  "orbit.starbridge.capacity": "这条航线需要的驱动能量超过了核心容量。请在船上加装高级火箭的燃料罐。",
+  "orbit.starbridge.station_arrived": "空间站已进入%s轨道。插着本站空间站芯片的火箭从这里出发，会降落在 %s, %s。"
 }
