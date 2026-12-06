@@ -54,6 +54,12 @@ public final class ShipCoreBlockEntity extends BlockEntity {
     public enum Proof { LEARNED, KNOWN, BOUND }
     private static final String BOUND_CORE = "starbridge:bound_core";
 
+    /** Whether a carried rocket already calibrated a different core, so it cannot calibrate {@code core}. */
+    public static boolean boundElsewhere(ItemStack held, UUID core) {
+        var tag = held.getTag();
+        return tag != null && tag.hasUUID(BOUND_CORE) && !tag.getUUID(BOUND_CORE).equals(core);
+    }
+
     /**
      * Learns from a carried item. A schematic is used up; a rocket is kept but bound to this core,
      * so one item cannot calibrate every ship on the server.
@@ -63,7 +69,7 @@ public final class ShipCoreBlockEntity extends BlockEntity {
         if (sample == null || sample.tier() <= navigationTier) return Proof.KNOWN;
         if (sample.rocket()) {
             var tag = held.getOrCreateTag();
-            if (tag.hasUUID(BOUND_CORE) && !tag.getUUID(BOUND_CORE).equals(id)) return Proof.BOUND;
+            if (boundElsewhere(held, id)) return Proof.BOUND;
             tag.putUUID(BOUND_CORE, id);
         } else if (!creative) {
             held.shrink(1);
