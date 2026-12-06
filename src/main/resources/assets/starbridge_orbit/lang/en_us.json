@@ -73,6 +73,7 @@
   "orbit.starbridge.speed": "%s u/s",
   "orbit.starbridge.distance": "%s u to target",
   "orbit.starbridge.engine": "%s FE available",
+  "orbit.starbridge.chart_hint": "Click anywhere on the chart to survey the ground there. Surveyed areas fill in on this chart.",
   "orbit.starbridge.north": "N ↑",
   "orbit.starbridge.home_port": "Recorded home berth",
   "orbit.starbridge.coords": "X %s  ·  Z %s",

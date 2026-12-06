@@ -73,6 +73,7 @@
   "orbit.starbridge.speed": "速度 %s 单位/秒",
   "orbit.starbridge.distance": "距离 %s 单位",
   "orbit.starbridge.engine": "可用 %s FE",
+  "orbit.starbridge.chart_hint": "点击图上任意位置勘测该处地面，勘测过的区域会显示在这张图上。",
   "orbit.starbridge.north": "北 ↑",
   "orbit.starbridge.home_port": "已记录的母港泊位",
   "orbit.starbridge.coords": "X %s  ·  Z %s",
