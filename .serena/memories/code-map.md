@@ -145,4 +145,4 @@
 
 原压板器的金矿采集指引在 `client/shipyard/FabricationScreen.java`。可直接点附魔台、讲台或铁砧查看配方。`qa/habitat-ui` 的 `MachineRecipeJourney` 从原金粉配方检查讲台的入口和返回。
 
-`client/FlightScreenKeys.java` 处理星航非容器界面的物品栏关闭键。创造模式三段原火箭复测入口在 `qa/habitat-ui` 的 `CreativeFlightJourney`，通过 `remote-gui.yml` 手动选择 `creative_flight_only`。
+`client/FlightScreenKeys.java` 处理星航非容器界面的物品栏关闭键。空间站玩法的图形客户端测试在 `qa/habitat-ui`：`CreativeFlightJourney` 是客户端的点击和按键，`StationCamp` 搭好空间站并在服务端核对结果，通过 `remote-gui.yml` 手动选择 `creative_flight_only` 运行。它与 `qa/station-voyage` 共用 `src/shared/java` 里的 `TestStation` 和 `NativeRocket`。

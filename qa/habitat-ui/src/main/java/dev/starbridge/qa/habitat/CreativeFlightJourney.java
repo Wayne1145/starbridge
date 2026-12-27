@@ -59,7 +59,7 @@ public final class CreativeFlightJourney {
     private static Step step = Step.STATION;
     /** {@code mark} is when this step last did something, 0 before that. */
     private static int since, waitUntil, mark, site, knownFor;
-    private static boolean gcFlew, inventoryClosed, launchedByKey = true;
+    private static boolean gcFlew, inventoryClosed;
 
     private CreativeFlightJourney() {}
 
@@ -163,9 +163,7 @@ public final class CreativeFlightJourney {
                     HabitatClient.log("The rocket left " + (leg.landed.isEmpty() ? "the station for " : "") + leg.target);
                     next(leg.landed.isEmpty() ? Step.DOWN : Step.UP, ticks, 5);
                 } else if (age == 100) {
-                    HabitatClient.log("The jump key did not launch the rocket; the server launches it instead");
-                    launchedByKey = false;
-                    leg.launchForPilot = true;
+                    throw new IllegalStateException("The jump key did not launch the rocket");
                 }
             }
             case DOWN -> {
@@ -242,7 +240,6 @@ public final class CreativeFlightJourney {
                         && p.onGround() && p.getY() < 180) {
                     shoot(mc, "galacticraft-moon");
                     observations.put("flown", flown);
-                    observations.put("launchedByKey", launchedByKey);
                     observations.put("gcRocketLandedOn", MOON);
                     observations.put("creative", p.isCreative());
                     observations.put("inventoryClose", inventoryClosed);

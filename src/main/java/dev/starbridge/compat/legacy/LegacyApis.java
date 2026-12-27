@@ -107,6 +107,7 @@ public final class LegacyApis {
     public static final Ref STATION_AT = method("advancedrocketry", LEGACY, STATIONS, "getSpaceStationFromBlockCoords", "int", "int");
     public static final Ref STATIONS_ORBITING = method("advancedrocketry", LEGACY, STATIONS, "getSpaceStationsOrbitingPlanet", "int");
     public static final Ref STATION_MOVE = method("advancedrocketry", LEGACY, STATIONS, "moveStationToBody", STATION, "int");
+    public static final Ref STATION_MOVE_UNSAID = method("advancedrocketry", LEGACY, STATIONS, "moveStationToBody", STATION, "int", "boolean");
     public static final Ref STATION_ID = method("advancedrocketry", LEGACY, STATION, "getId");
     public static final Ref STATION_ORBITING = method("advancedrocketry", LEGACY, STATION, "getOrbitingPlanetId");
     public static final Ref STATION_PROPERTIES = method("advancedrocketry", LEGACY, STATION, "getProperties");
@@ -127,6 +128,7 @@ public final class LegacyApis {
     private static final String STATION_CHIP = AR + "item.ItemStationChip";
     private static final String LEGACY_STACK = "net.minecraft.item.ItemStack";
     public static final Ref ROCKET_IN_FLIGHT = method("advancedrocketry", LEGACY, ROCKET, "isInFlight");
+    public static final Ref ROCKET_PREPARE_LAUNCH = method("advancedrocketry", LEGACY, ROCKET, "prepareLaunch");
     public static final Ref STORAGE_GUIDANCE = method("advancedrocketry", LEGACY, AR + "util.StorageChunk", "getGuidanceComputer");
     public static final Ref GUIDANCE_SLOT = method("advancedrocketry", LEGACY, AR + "tile.TileGuidanceComputer", "func_70301_a", "int");
     public static final Ref STACK_ITEM = method("retrofit", LEGACY, LEGACY_STACK, "func_77973_b");

@@ -101,13 +101,13 @@ class ClickEvidenceTest(unittest.TestCase):
 
 
 class StationFlightEvidenceTest(unittest.TestCase):
-    result = {'pass': True, 'creative': True, 'inventoryClose': True, 'flown': ['moon', 'mars'], 'launchedByKey': True,
+    result = {'pass': True, 'creative': True, 'inventoryClose': True, 'flown': ['moon', 'mars'],
               'gcRocketLandedOn': 'retrofit:legacy_dim_-28'}
     actions = smoke.JOURNEY['creative-flight']
 
-    def test_both_worlds_and_the_pilots_own_launch_are_required(self):
+    def test_both_worlds_are_required(self):
         smoke.validate('creative-flight', self.result, '\n'.join(self.actions))
-        for change in ({'flown': ['moon']}, {'launchedByKey': False}, {'gcRocketLandedOn': None}):
+        for change in ({'flown': ['moon']}, {'gcRocketLandedOn': None}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 smoke.validate('creative-flight', self.result | change, '\n'.join(self.actions))
 

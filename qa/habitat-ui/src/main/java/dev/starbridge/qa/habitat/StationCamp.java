@@ -32,7 +32,6 @@ public final class StationCamp {
     static final class Leg {
         final String target;
         volatile int[] clicked;
-        volatile boolean launchForPilot;
         volatile boolean approach, arrived, aimed, flying;
         volatile String site = "", landed = "", returned = "";
         volatile int fare;
@@ -124,10 +123,6 @@ public final class StationCamp {
         }
         var rocket = pilot.getVehicle();
         if (rocket == null) return;
-        if (leg.launchForPilot) {
-            leg.launchForPilot = false;
-            NativeRocket.launch(rocket);
-        }
         leg.flying = NativeRocket.flying(rocket);
         if (leg.flying) return;
         if (leg.landed.isEmpty() && pilot.level().dimension().equals(port.dimension())) {

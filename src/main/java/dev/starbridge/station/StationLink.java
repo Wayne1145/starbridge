@@ -180,10 +180,13 @@ public final class StationLink {
 
     /** The same for an original station object and a legacy world number. */
     public static void enterOrbit(Object station, int world) throws ReflectiveOperationException {
-        invoke(STATION_MOVE, invoke(SPACE_MANAGER, null), station, world);
-        if ((int) invoke(STATION_ORBITING, station) == world) return;
+        Object manager = invoke(SPACE_MANAGER, null);
+        invoke(STATION_MOVE_UNSAID, manager, station, world, false);
         // Advanced Rocketry answers the overworld for every world it does not list, which is all original
         // ones but the Moon, and has just put the station back around Earth. Name the world itself.
-        invoke(SET_PARENT_WORLD, invoke(STATION_PROPERTIES, station), LegacyContract.create(NEW_WORLD_PROPERTIES, world), false);
+        if ((int) invoke(STATION_ORBITING, station) != world)
+            invoke(SET_PARENT_WORLD, invoke(STATION_PROPERTIES, station), LegacyContract.create(NEW_WORLD_PROPERTIES, world), false);
+        // Only now tell the clients. In single player they share this station and would put it back around Earth.
+        invoke(STATION_MOVE, manager, station, world);
     }
 }

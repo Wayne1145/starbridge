@@ -110,7 +110,7 @@ def validate(mode, result, actions):
         expected = {'scenario': mode, 'inWorld': False, 'detailOpened': 'galacticraft',
                     'restoredDownloadPrompt': True, 'followedRuntimeAndReturned': True, 'returnedToMods': True}
     elif mode == 'creative-flight':
-        expected = {'creative': True, 'inventoryClose': True, 'flown': ['moon', 'mars'], 'launchedByKey': True,
+        expected = {'creative': True, 'inventoryClose': True, 'flown': ['moon', 'mars'],
                     'gcRocketLandedOn': 'retrofit:legacy_dim_-28'}
     elif mode == 'original-inventory':
         for listing in ('creative', 'jei'):
