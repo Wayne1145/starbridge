@@ -89,13 +89,13 @@ public final class NativeRocket {
         return new double[] {number(site, "x"), number(site, "y"), number(site, "z")};
     }
 
-    /** What the two packets of a right click do on the server: the original one seats the pilot, the modern one follows. */
+    /** What the two packets of a right click do on the server: the modern one comes first, then the original one seats the pilot. */
     static void board(Entity entity, ServerPlayer pilot) throws ReflectiveOperationException {
         Object rider = Class.forName("retrofit.forge.world.LegacyPlayers").getMethod("mirror", Player.class, boolean.class).invoke(null, pilot, true);
         var packets = LegacyContract.retrofitGameLoader().loadClass("zmaster587.advancedRocketry.entity.EntityRocket$PacketType").getEnumConstants();
         byte click = (byte) Arrays.stream(packets).map(String::valueOf).toList().indexOf("SENDINTERACT");
+        pilot.interactOn(entity, InteractionHand.MAIN_HAND);
         call(original(entity), "useNetworkData", rider, null, click, null);
-        entity.interact(pilot, InteractionHand.MAIN_HAND);
     }
 
     public static void launch(Entity entity) throws ReflectiveOperationException {

@@ -145,8 +145,10 @@ public final class CreativeFlightJourney {
             case BOARD -> {
                 if (!p.isPassenger()) {
                     aim(mc, rocket(mc).getBoundingBox().getCenter());
-                    if (age % 20 == 10 && mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == rocket(mc))
+                    if (age % 40 == 10 && mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == rocket(mc)) {
+                        HabitatClient.log("Right-clicked the rocket");
                         KeyMapping.click(mc.options.keyUse.getKey());
+                    }
                 } else if (settled(mc, ticks, 20)) {
                     HabitatClient.log("Boarded the rocket bound for " + leg.target);
                     shoot(mc, leg.target + "-boarded");
