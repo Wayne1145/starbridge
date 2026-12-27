@@ -4,6 +4,7 @@ import dev.starbridge.compat.galacticraft.CelestialPort;
 import dev.starbridge.compat.galacticraft.OriginalStarMap;
 import dev.starbridge.compat.rocketry.RocketRouting;
 import dev.starbridge.orbit.OrbitModule;
+import dev.starbridge.orbit.ShipRatings;
 import dev.starbridge.qa.station.NativeRocket;
 import dev.starbridge.qa.station.TestStation;
 import dev.starbridge.server.CoreRegistry;
@@ -45,6 +46,7 @@ public final class StationCamp {
     static volatile TestStation station;
     static volatile Leg leg;
     static volatile boolean ready, galacticraft, galacticraftReady;
+    static volatile String status = "";
 
     private StationCamp() {}
 
@@ -78,6 +80,9 @@ public final class StationCamp {
         if (!leg.arrived) {
             var core = CoreRegistry.find(station.ship()).orElse(null);
             if (core == null) return;
+            if (server.getTickCount() % 20 == 0)
+                status = StationLink.of(core) + " from " + Voyages.origin(core) + ", energy " + core.energy() + ", tier " + core.navigationTier()
+                        + ", rating " + ShipRatings.last(core) + ", measuring " + ShipRatings.measuring(core) + ", cabin " + OrbitModule.cabinBounds(core);
             if (!leg.charged) {
                 TestStation.charge(core);
                 leg.charged = true;

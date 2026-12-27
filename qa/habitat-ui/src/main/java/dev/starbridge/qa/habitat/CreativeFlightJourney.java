@@ -6,6 +6,7 @@ import dev.starbridge.client.ChartScreen;
 import dev.starbridge.orbit.LandingMap;
 import dev.starbridge.orbit.OrbitWire;
 import dev.starbridge.station.StationLink;
+import dev.starbridge.voyage.VoyageNetwork;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -70,8 +71,12 @@ public final class CreativeFlightJourney {
         if (since == 0) since = ticks;
         int age = ticks - since;
         // A rocket hovers in orbit for 25 seconds and then takes over a minute to come down.
-        if (age > (step == Step.DOWN || step == Step.UP ? 6000 : 2100))
+        int limit = step == Step.DOWN || step == Step.UP ? 6000 : 2100;
+        if (age == limit - 60) HabitatClient.snap(mc, "stalled");
+        if (age > limit) {
+            report(mc, sc);
             throw new IllegalStateException("Flight stalled in " + step + (leg == null ? "" : " toward " + leg.target) + ": " + sc);
+        }
         if (ticks % 60 == 0) report(mc, sc);
         switch (step) {
             case STATION -> {
@@ -249,7 +254,17 @@ public final class CreativeFlightJourney {
     private static void report(Minecraft mc, Screen sc) throws Exception {
         Files.writeString(Path.of("creative-flight-live.json"), new Gson().toJson(Map.of("step", step, "screen", String.valueOf(sc),
                 "dimension", mc.level.dimension().location().toString(), "position", mc.player.position().toString(),
-                "vehicle", String.valueOf(mc.player.getVehicle()), "crosshair", String.valueOf(mc.hitResult), "observations", observations)));
+                "vehicle", String.valueOf(mc.player.getVehicle()), "crosshair", String.valueOf(mc.hitResult), "observations", observations,
+                "station", StationCamp.status, "chart", chart(sc))));
+    }
+
+    /** What the open star chart was told about this trip's destination. */
+    private static String chart(Screen sc) throws ReflectiveOperationException {
+        if (!(sc instanceof ChartScreen) || StationCamp.leg == null) return "";
+        var field = ChartScreen.class.getDeclaredField("data");
+        field.setAccessible(true);
+        var chart = (VoyageNetwork.Chart) field.get(sc);
+        return "energy " + chart.energy() + ", " + chart.ship() + ", " + chart.ports().stream().filter(row -> row.id().equals(StationCamp.leg.target)).toList();
     }
 
     private static void next(Step following, int ticks, int wait) throws Exception {
