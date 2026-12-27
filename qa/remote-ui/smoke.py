@@ -14,7 +14,7 @@ import sys
 import time
 
 from package import MAIN
-from runtime import command, hosted_only, prepare, sha
+from runtime import ROOT, command, hosted_only, prepare, sha
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'navigation-calibration'))
 from hosted_originals import install as install_originals, saved_calibration
@@ -22,7 +22,10 @@ from hosted_originals import install as install_originals, saved_calibration
 REQUIRED = {'starbridge': 'loaded', 'retrofit': 'missing', 'dock': 'waiting', 'advancedrocketry': 'waiting',
             'libvulpes': 'waiting', 'galacticraft': 'waiting', 'valkyrienskies': 'missing', 'kotlinforforge': 'missing'}
 OPTIONAL = {'extraplanets': 'waiting', 'galaxyspace': 'waiting', 'computercraft': 'missing'}
-PICTURES = {'creative-flight': ['01-ar-fixed-cabin', '02-ar-ship-moon', '03-galacticraft-moon'],
+PICTURES = {'creative-flight': [f'{number:02d}-{view}' for number, view in enumerate(
+                ['station', *(f'{leg}-{view}' for leg in ('moon', 'mars')
+                              for view in ('chart', 'approach', 'site', 'orbit', 'boarded', 'landed', 'returned')),
+                 'galacticraft-destination', 'galacticraft-moon'], 1)],
             'no-runtime': ['setup-required', 'setup-original-waiting', 'setup-runtime', 'setup-runtime-restored'],
             'original-inventory': ['original-inventory-title', 'original-inventory-creative'],
             'main-only': ['setup-required', 'setup-original-waiting', 'setup-runtime', 'setup-file', 'setup-optional'],
@@ -39,13 +42,11 @@ PICTURES = {'creative-flight': ['01-ar-fixed-cabin', '02-ar-ship-moon', '03-gala
                                 'machine-strength-brew', 'machine-bottle-water', 'machine-gold-ore-harvest', 'machine-lectern-recipe', 'machine-hand-press-gold-input', 'machine-hand-press-gold-output',
                                 'machine-hand-press-copper-input', 'machine-hand-press-copper-output'],
             'garden': ['garden-grown', 'garden-paper', 'garden-terminal', 'garden-plan', 'garden-elevation']}
-JOURNEY = {'creative-flight': ['Took advancedrocketry:item.bucketrocketfuel from creative inventory',
-                               'Took libvulpes:tile.creativepowerbattery from creative inventory',
-                               'Took advancedrocketry:rocketmotor from creative inventory',
-                               'Clicked shipyard.starbridge.scan', 'Clicked shipyard.starbridge.assemble',
-                               'Clicked shipyard.starbridge.refuel', 'Clicked shipyard.starbridge.board',
-                               'Clicked shipyard.starbridge.launch', 'Clicked nav.starbridge.cruise',
-                               'Clicked orbit.starbridge.touchdown',
+JOURNEY = {'creative-flight': [*(action for leg in ('moon', 'mars') for action in (
+                                   f'Clicked route.starbridge.{leg}', 'Clicked nav.starbridge.cruise', 'Clicked orbit.starbridge.landing',
+                                   f'Clicked the landing chart of {leg}', 'Clicked orbit.starbridge.touchdown',
+                                   f'Boarded the rocket bound for {leg}', f'The rocket left the station for {leg}', f'The rocket left {leg}',
+                                   f'Walked back to the helm from {leg}')),
                                'Took galacticraftcore:item.spaceship from creative inventory'],
            'no-runtime': ['Clicked fml.menu.mods', 'Clicked fml.menu.mods.config',
                           'Clicked gui.starbridge.install.runtime', 'Clicked gui.starbridge.install.download_enable',
@@ -109,8 +110,8 @@ def validate(mode, result, actions):
         expected = {'scenario': mode, 'inWorld': False, 'detailOpened': 'galacticraft',
                     'restoredDownloadPrompt': True, 'followedRuntimeAndReturned': True, 'returnedToMods': True}
     elif mode == 'creative-flight':
-        expected = {'creative': True, 'inventoryClose': True, 'arAscentAndCabin': True,
-                    'arShipLandedOn': 'retrofit:legacy_dim_-28', 'gcRocketLandedOn': 'retrofit:legacy_dim_-28'}
+        expected = {'creative': True, 'inventoryClose': True, 'flown': ['moon', 'mars'], 'launchedByKey': True,
+                    'gcRocketLandedOn': 'retrofit:legacy_dim_-28'}
     elif mode == 'original-inventory':
         for listing in ('creative', 'jei'):
             for provider in ('advancedrocketry', 'galacticraftcore', 'extraplanets', 'galaxyspace'):
@@ -246,11 +247,14 @@ def run_scenario(temp, evidence, fixture, mode):
         for name in ('starbridge-setup-slate.fixture', 'starbridge-habitat.host', 'starbridge-starter.fixture'):
             (game / name).touch()
         filename = 'flight-slate-result.json'
-    release = temp / 'package' / MAIN
+    source = json.loads((temp / 'package/source.json').read_bytes())
+    release, digest = temp / 'package' / MAIN, source['mainJarSha256']
+    if mode == 'creative-flight':  # The JAR with src/fixtures takes the place of the released one.
+        release = ROOT / 'build/qa/fixtures' / MAIN
+        originals['mods/' + MAIN] = digest = sha(release)
     for jar in (release, fixture):
         shutil.copy2(jar, game / 'mods' / jar.name)
-    source = json.loads((temp / 'package/source.json').read_bytes())
-    expected = {'starbridge': source['mainJarSha256'], 'starbridgehabitatqa': sha(fixture), 'language': 'zh_cn'}
+    expected = {'starbridge': digest, 'starbridgehabitatqa': sha(fixture), 'language': 'zh_cn'}
     out = evidence / mode
     out.mkdir(parents=True)
     log = game / 'java.log'
@@ -260,7 +264,7 @@ def run_scenario(temp, evidence, fixture, mode):
             launch.insert(1, '-Dretrofit.minecraftHome=' + str(game / 'legacy-launcher'))
         process = subprocess.Popen(launch, cwd=game, stdout=stream, stderr=subprocess.STDOUT, start_new_session=True)
     try:
-        deadline = time.monotonic() + {'main-only': 210, 'garden': 22*60, 'original-inventory': 480, 'creative-flight': 650}.get(mode, 360)
+        deadline = time.monotonic() + {'main-only': 210, 'garden': 22*60, 'original-inventory': 480, 'creative-flight': 27*60}.get(mode, 360)
         while time.monotonic() < deadline:
             if process.poll() is not None:
                 raise RuntimeError(f'{mode} exited with {process.returncode} before completing')
@@ -313,6 +317,8 @@ def run_scenario(temp, evidence, fixture, mode):
         shutil.copyfile(game / filename, out / 'result.json')
         shutil.copyfile(game / 'remote-ui-loaded.json', out / 'loaded.json')
         (out / 'actions.txt').write_text(actions, 'utf8')
+        if mode == 'creative-flight':
+            shutil.copyfile(game / 'logs/latest.log', out / 'latest.log')
         (out / 'evidence.json').write_text(json.dumps({'scenario': mode, 'screenshots': images, 'source': source, 'originals': originals, 'cleanExit': True}, indent=2) + '\n', 'utf8')
     except Exception as error:
         (out / 'failure.json').write_text(json.dumps({'scenario': mode, 'error': str(error)[:1800]}, indent=2) + '\n', 'utf8')

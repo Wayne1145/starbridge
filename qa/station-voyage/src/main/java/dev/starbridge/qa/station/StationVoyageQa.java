@@ -53,8 +53,4 @@ public final class StationVoyageQa {
         }
         server.halt(false);
     }
-
-    static void require(boolean condition, String message) {
-        if (!condition) throw new IllegalStateException(message);
-    }
 }

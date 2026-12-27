@@ -24,11 +24,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
 
 import java.net.SocketAddress;
 import java.util.HashSet;
@@ -37,7 +35,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import static dev.starbridge.qa.station.StationVoyageQa.require;
+import static dev.starbridge.qa.station.NativeRocket.require;
 
 /**
  * Earth orbit to the Moon, back to Earth, then to Mars. At every stop the pilot rides one native rocket down
@@ -46,7 +44,7 @@ import static dev.starbridge.qa.station.StationVoyageQa.require;
  */
 final class StationFlight {
     private static final UUID CAPTAIN = UUID.fromString("6f1d9a52-2f0b-4d0e-9a39-0b7c1b8e7d11");
-    private static final int STEP_LIMIT = 4_000, DECK = 8;
+    private static final int STEP_LIMIT = 4_000;
     /** Chart positions tried in turn; terrain decides which of them is clear. */
     private static final int[][] SITES = {{40, 40}, {120, -80}, {-160, 60}, {200, 200}, {-240, -200}, {0, 300}, {320, 0}, {-60, -340}};
 
@@ -68,8 +66,8 @@ final class StationFlight {
     private String target = ROUTE.get(0);
     private ServerPlayer pilot;
     private ServerLevel space;
-    private BlockPos helm, pad;
-    private UUID ship;
+    private TestStation station;
+    private BlockPos helm;
     private UUID rocket;
     private final Set<UUID> landedBefore = new HashSet<>();
     private int stepStart, site, energyBefore, fare;
@@ -97,7 +95,7 @@ final class StationFlight {
                 next(Step.PARK, server);
             }
             case PARK -> {
-                var parked = NativeRocket.parked(space, pad, (int) proof.get("station"));
+                var parked = NativeRocket.parked(space, station.pad(), station.id());
                 if (parked == null) return false;
                 rocket = parked.getUUID();
                 next(Step.DEPART, server);
@@ -169,22 +167,16 @@ final class StationFlight {
 
     private void onward(MinecraftServer server) {
         target = ROUTE.get(++leg);
-        refuel(core());
+        TestStation.charge(core());
         next(Step.DEPART, server);
     }
 
-    /** A generator beside the helm does this in play. */
-    private static void refuel(ShipCoreBlockEntity core) {
-        var energy = core.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow();
-        while (energy.receiveEnergy(200_000, false) > 0) { /* until full */ }
-    }
-
     private ShipCoreBlockEntity core() {
-        return CoreRegistry.find(ship).orElseThrow(() -> new IllegalStateException("The helm is gone"));
+        return CoreRegistry.find(station.ship()).orElseThrow(() -> new IllegalStateException("The helm is gone"));
     }
 
     /** The helm unloads while its pilot is on the ground. */
-    private Object status() { return CoreRegistry.find(ship).<Object>map(OrbitModule::status).orElse("helm not loaded"); }
+    private Object status() { return CoreRegistry.find(station.ship()).<Object>map(OrbitModule::status).orElse("helm not loaded"); }
 
     private void build(DedicatedServer server) throws Exception {
         server.getGameRules().getRule(OrbitModule.ORBIT_EVENTS).set(false, server); // Debris and faults are random.
@@ -198,36 +190,16 @@ final class StationFlight {
         pilot.teleportTo(server.overworld(), spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, 0, 0);
         refuseOnTheGround(server.overworld());
 
-        int spaceId = StationLink.spaceDimension().orElseThrow(() -> new IllegalStateException("Advanced Rocketry is not running"));
-        for (var level : server.getAllLevels()) if (StationLink.inSpace(level)) space = level;
-        require(space != null, "No world for Advanced Rocketry's space dimension " + spaceId);
-        Object station = newStation();
-        Object middle = NativeRocket.call(station, "getSpawnLocation");
-        int x = middle.getClass().getField("x").getInt(middle), z = middle.getClass().getField("z").getInt(middle);
-        var deck = new BlockPos(x, 128, z);
-        for (int dx = -DECK; dx <= DECK; dx++)
-            for (int dz = -DECK; dz <= DECK; dz++) space.setBlockAndUpdate(deck.offset(dx, 0, dz), Blocks.IRON_BLOCK.defaultBlockState());
-        int id = (int) LegacyContract.invoke(LegacyApis.STATION_ID, station);
-
-        helm = deck.offset(-4, 1, -4);
-        space.setBlockAndUpdate(helm, Starbridge.SHIP_CORE.get().defaultBlockState());
-        var core = (ShipCoreBlockEntity) space.getBlockEntity(helm);
-        core.setOwner(CAPTAIN);
-        core.register();
-        ship = core.id();
-        space.setBlockAndUpdate(helm.east(2), Blocks.CHEST.defaultBlockState());
-        ((ChestBlockEntity) space.getBlockEntity(helm.east(2))).setItem(0, new ItemStack(Items.DIAMOND, 17));
+        space = TestStation.space(server);
+        station = TestStation.build(space, CAPTAIN);
+        helm = station.helm();
         pilot.teleportTo(space, helm.getX() + .5, helm.getY(), helm.getZ() + 1.5, 180, 0);
-        var tier = ShipCoreBlockEntity.class.getDeclaredField("navigationTier");
-        tier.setAccessible(true);
-        tier.setInt(core, 2); // Calibration with a schematic has its own tests; Mars needs tier 2.
-        refuel(core);
-        pad = deck.offset(2, 1, 2);
-        NativeRocket.assemble(space, pad);
+        NativeRocket.assemble(space, station.pad());
 
+        var core = core();
         var found = StationLink.of(core).orElseThrow(() -> new IllegalStateException("The helm does not find its station"));
-        require(found.id() == id && found.orbiting() == 0, "Wrong station under the helm: " + found);
-        proof.put("station", id);
+        require(found.id() == station.id() && found.orbiting() == 0, "Wrong station under the helm: " + found);
+        proof.put("station", station.id());
         proof.put("helm", helm.asLong());
         proof.put("energyAtStart", core.energy());
     }
@@ -269,23 +241,12 @@ final class StationFlight {
         send(OrbitWire.Action.SURVEY);
     }
 
-    /** What a launched station module does on reaching orbit, without the module's own blocks. */
-    private static Object newStation() throws Exception {
-        var loader = LegacyContract.retrofitGameLoader();
-        Object manager = LegacyContract.invoke(LegacyApis.SPACE_MANAGER, null);
-        Object station = loader.loadClass("zmaster587.advancedRocketry.stations.SpaceObject").getConstructor().newInstance();
-        NativeRocket.call(manager, "registerSpaceObject", station, -1);
-        NativeRocket.call(station, "onModuleUnpack", loader.loadClass("zmaster587.advancedRocketry.util.StorageChunk").getConstructor().newInstance());
-        NativeRocket.call(manager, "moveStationToBody", station, 0);
-        return station;
-    }
-
     /** A second station, saved in orbit of a world no mod provides; the next start has to bring it home. */
     private void leaveStranded() throws Exception {
-        Object station = newStation();
-        StationLink.enterOrbit(station, SavedStation.NO_WORLD);
-        require((int) LegacyContract.invoke(LegacyApis.STATION_ORBITING, station) == SavedStation.NO_WORLD, "The second station did not leave the Earth");
-        proof.put("strandedStation", LegacyContract.invoke(LegacyApis.STATION_ID, station));
+        Object stranded = TestStation.orbiting();
+        StationLink.enterOrbit(stranded, SavedStation.NO_WORLD);
+        require((int) LegacyContract.invoke(LegacyApis.STATION_ORBITING, stranded) == SavedStation.NO_WORLD, "The second station did not leave the Earth");
+        proof.put("strandedStation", LegacyContract.invoke(LegacyApis.STATION_ID, stranded));
     }
 
     /** Confirming scans the site again and may find a creature or a rocket there; the pilot then picks another one. */
@@ -305,8 +266,8 @@ final class StationFlight {
     private void arrived(MinecraftServer server) {
         var port = OriginalStarMap.ports(server).get(target);
         int world = CelestialPort.legacyId(port.dimension()).orElseThrow();
-        var station = StationLink.of(core()).orElseThrow();
-        require(station.orbiting() == world, "The station orbits " + station.orbiting() + " after flying to " + target);
+        var orbit = StationLink.of(core()).orElseThrow();
+        require(orbit.orbiting() == world, "The station orbits " + orbit.orbiting() + " after flying to " + target);
         require(Voyages.origin(core()).key().equals(target), "The star map still starts from " + Voyages.origin(core()).key());
         require(energyBefore - core().energy() == fare, "Charged " + (energyBefore - core().energy()) + " FE instead of " + fare);
         var landing = RocketRouting.site(server, station.id(), world);
@@ -375,8 +336,7 @@ final class StationFlight {
         var back = rockets.get(0);
         proof.put(target + "RocketBackAt", back.position().toString());
         require(rockets.size() == 1 && flown(ground) == null, "The rocket was duplicated on its way back from " + target);
-        require(Math.abs(back.getX() - helm.getX() - 4) <= DECK && Math.abs(back.getZ() - helm.getZ() - 4) <= DECK
-                && Math.abs(back.getY() - helm.getY()) < 4, "The rocket came back to " + back.position() + ", not to the deck");
+        require(station.carries(back.getX(), back.getY(), back.getZ()), "The rocket came back to " + back.position() + ", not to the deck");
         rocket = back.getUUID();
         NativeRocket.refuel(back);
         pilot.stopRiding();
@@ -396,13 +356,13 @@ final class StationFlight {
     private void send(OrbitWire.Action action) throws ReflectiveOperationException {
         var control = OrbitModule.class.getDeclaredMethod("control", ServerPlayer.class, OrbitWire.Control.class);
         control.setAccessible(true);
-        control.invoke(null, pilot, new OrbitWire.Control(ship, action, 0, 0, 0, SITES[site][0], SITES[site][1]));
+        control.invoke(null, pilot, new OrbitWire.Control(station.ship(), action, 0, 0, 0, SITES[site][0], SITES[site][1]));
     }
 
     private Object surveyJob() throws ReflectiveOperationException {
         var jobs = Class.forName("dev.starbridge.orbit.LandingControl").getDeclaredField("jobs");
         jobs.setAccessible(true);
-        return ((Map<?, ?>) jobs.get(null)).get(ship);
+        return ((Map<?, ?>) jobs.get(null)).get(station.ship());
     }
 
     private static Object field(Object owner, String name) throws ReflectiveOperationException {

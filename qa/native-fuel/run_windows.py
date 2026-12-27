@@ -61,8 +61,10 @@ def prepare(run, runtime, bundle, fixture, port):
             if hashlib.sha256(raw).hexdigest() != checks[entry]:
                 raise ValueError('Package checksum mismatch: ' + name)
             (cache / name).write_bytes(raw); project[directory] = cache / name
-    controls.prepare(run, runtime, project['mods'], fixture, project['retrofit/mods'], port, marker='starbridge-native-fuel.fixture')
-    return {'bundleSha256':stamp, 'production':checks['mods/'+project['mods'].name], 'companion':checks['retrofit/mods/'+project['retrofit/mods'].name], 'qa':hashlib.sha256(fixture.read_bytes()).hexdigest()}
+    # The trial furnishes its dock with src/fixtures, which the released JAR leaves out.
+    main = (ROOT / 'build/qa/fixtures' / project['mods'].name).resolve(strict=True)
+    controls.prepare(run, runtime, main, fixture, project['retrofit/mods'], port, marker='starbridge-native-fuel.fixture')
+    return {'bundleSha256':stamp, 'production':hashlib.sha256(main.read_bytes()).hexdigest(), 'companion':checks['retrofit/mods/'+project['retrofit/mods'].name], 'qa':hashlib.sha256(fixture.read_bytes()).hexdigest()}
 
 
 def supervise(run, java, report):

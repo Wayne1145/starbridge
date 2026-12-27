@@ -19,16 +19,15 @@ import java.util.Arrays;
 import java.util.List;
 
 import static dev.starbridge.compat.legacy.LegacyApis.LEGACY_WORLD;
-import static dev.starbridge.qa.station.StationVoyageQa.require;
 
 /** One rocket assembled by Advanced Rocketry's own builder, flown by its own launch method. */
-final class NativeRocket {
+public final class NativeRocket {
     private static final ResourceLocation CARRIER = ResourceLocation.parse("advancedrocketry:rocket");
 
     private NativeRocket() {}
 
     /** Builds on a 3x3 pad whose north-west corner is {@code pad}, on the station deck. */
-    static void assemble(ServerLevel level, BlockPos pad) throws ReflectiveOperationException {
+    public static void assemble(ServerLevel level, BlockPos pad) throws ReflectiveOperationException {
         for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) put(level, pad.offset(x, 0, z), "launchpad");
         for (int y = 0; y < 6; y++) put(level, pad.offset(-1, y, 1), "structuretower");
         var console = pad.offset(1, 1, -1);
@@ -58,7 +57,7 @@ final class NativeRocket {
     }
 
     /** The assembled rocket once its chunk shows it, fuelled and holding a chip for {@code station}; null before. */
-    static Entity parked(ServerLevel level, BlockPos pad, int station) throws ReflectiveOperationException {
+    public static Entity parked(ServerLevel level, BlockPos pad, int station) throws ReflectiveOperationException {
         for (Entity entity : in(level)) {
             if (entity.distanceToSqr(pad.getX() + 1.5, pad.getY() + 1, pad.getZ() + 1.5) > 64) continue;
             insertChip(original(entity), station);
@@ -69,7 +68,7 @@ final class NativeRocket {
     }
 
     /** Stands in for a fuelling station beside the rocket. */
-    static void refuel(Entity entity) throws ReflectiveOperationException {
+    public static void refuel(Entity entity) throws ReflectiveOperationException {
         call(original(entity), "addFuelAmount", call(original(entity), "getFuelCapacity"));
     }
 
@@ -83,7 +82,7 @@ final class NativeRocket {
     }
 
     /** The coordinates a parked rocket's station chip holds for {@code world}, or null. */
-    static double[] chipSite(Entity entity, int world) throws ReflectiveOperationException {
+    public static double[] chipSite(Entity entity, int world) throws ReflectiveOperationException {
         Object stack = call(computer(original(entity)), "func_70301_a", 0);
         Object site = call(call(stack, "func_77973_b"), "getTakeoffCoords", stack, world);
         if (site == null) return null;
@@ -99,18 +98,18 @@ final class NativeRocket {
         entity.interact(pilot, InteractionHand.MAIN_HAND);
     }
 
-    static void launch(Entity entity) throws ReflectiveOperationException {
+    public static void launch(Entity entity) throws ReflectiveOperationException {
         call(original(entity), "launch");
         require(flying(entity), "Advanced Rocketry refused the launch: " + call(original(entity), "getTextOverlay"));
     }
 
     /** A crewed rocket first hovers at orbit height with its engine off, then descends by itself. */
-    static boolean flying(Entity entity) throws ReflectiveOperationException {
+    public static boolean flying(Entity entity) throws ReflectiveOperationException {
         return (boolean) call(original(entity), "isInFlight") || (boolean) call(original(entity), "isInOrbit");
     }
 
     /** For the report when a flight stalls. */
-    static String describe(Entity entity) throws ReflectiveOperationException {
+    public static String describe(Entity entity) throws ReflectiveOperationException {
         Object rocket = original(entity);
         return entity.position() + " flying " + call(rocket, "isInFlight") + " in orbit " + call(rocket, "isInOrbit") + " fuel " + call(rocket, "getFuelAmount")
                 + " age " + rocket.getClass().getField("field_70173_aa").get(rocket)
@@ -118,7 +117,7 @@ final class NativeRocket {
     }
 
     /** The loaded rockets of {@code level}. */
-    static List<Entity> in(ServerLevel level) {
+    public static List<Entity> in(ServerLevel level) {
         var rockets = new ArrayList<Entity>();
         for (Entity entity : level.getAllEntities())
             if (CARRIER.equals(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()))) rockets.add(entity);
@@ -152,5 +151,9 @@ final class NativeRocket {
                 .filter(m -> m.getName().equals(name) && m.getParameterCount() == args.length).findFirst()
                 .orElseThrow(() -> new NoSuchMethodException(target.getClass().getName() + "." + name));
         return method.invoke(target, args);
+    }
+
+    public static void require(boolean condition, String message) {
+        if (!condition) throw new IllegalStateException(message);
     }
 }

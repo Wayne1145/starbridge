@@ -100,6 +100,23 @@ class ClickEvidenceTest(unittest.TestCase):
                 smoke.png(partial)
 
 
+class StationFlightEvidenceTest(unittest.TestCase):
+    result = {'pass': True, 'creative': True, 'inventoryClose': True, 'flown': ['moon', 'mars'], 'launchedByKey': True,
+              'gcRocketLandedOn': 'retrofit:legacy_dim_-28'}
+    actions = smoke.JOURNEY['creative-flight']
+
+    def test_both_worlds_and_the_pilots_own_launch_are_required(self):
+        smoke.validate('creative-flight', self.result, '\n'.join(self.actions))
+        for change in ({'flown': ['moon']}, {'launchedByKey': False}, {'gcRocketLandedOn': None}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                smoke.validate('creative-flight', self.result | change, '\n'.join(self.actions))
+
+    def test_every_step_of_both_trips_must_be_logged_in_order(self):
+        for index, action in enumerate(self.actions):
+            with self.subTest(action=action), self.assertRaisesRegex(ValueError, 'missing or out of order'):
+                smoke.validate('creative-flight', self.result, '\n'.join(self.actions[:index] + self.actions[index + 1:]))
+
+
 def zipped(entries):
     data = io.BytesIO()
     with zipfile.ZipFile(data, 'w') as archive:

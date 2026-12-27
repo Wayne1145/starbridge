@@ -11,7 +11,7 @@ import net.minecraft.server.MinecraftServer;
 import java.nio.file.Files;
 import java.util.Map;
 
-import static dev.starbridge.qa.station.StationVoyageQa.require;
+import static dev.starbridge.qa.station.NativeRocket.require;
 
 /** The second start: the orbit and the landing sites must come back from disk. */
 final class SavedStation {

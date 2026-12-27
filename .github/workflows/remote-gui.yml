@@ -16,7 +16,7 @@ on:
         type: boolean
         default: false
       creative_flight_only:
-        description: 'Run the original rocket and ship flights with creative inventory'
+        description: 'Fly a space station to the Moon and Mars and ride its rocket down and back'
         type: boolean
         default: false
       integrated_only:
@@ -67,7 +67,7 @@ jobs:
       - name: Compile the graphical QA fixture and check offline assertions
         timeout-minutes: 15
         run: |
-          ./gradlew -I qa/habitat-ui/fixture.init.gradle -I qa/remote-ui/remote.init.gradle verifyProductionJar reobfHabitatUiQaJar --max-workers=2 --no-daemon --console=plain
+          ./gradlew -I qa/habitat-ui/fixture.init.gradle -I qa/remote-ui/remote.init.gradle verifyProductionJar reobfHabitatUiQaJar reobfQaJar --max-workers=2 --no-daemon --console=plain
           python -B -m unittest discover -s qa/remote-ui -p 'test_*.py' -v
       - name: Install the official Minecraft and Forge runtime in runner temp
         timeout-minutes: 15
@@ -121,9 +121,9 @@ jobs:
         if: ${{ !cancelled() && steps.published.outcome == 'success' && !inputs.original_inventory_only && !inputs.creative_flight_only }}
         timeout-minutes: 10
         run: xvfb-run -a -s '-screen 0 1024x768x24 -nolisten tcp +extension GLX' python -B qa/remote-ui/smoke.py machine-recipes --root "$RUNNER_TEMP/starbridge" --fixture "$QA_FIXTURE" --evidence "$RUNNER_TEMP/starbridge-evidence"
-      - name: Fly the original rockets and land the Starbridge ship
+      - name: Fly the space station to the Moon and Mars and ride its rocket at both
         if: ${{ inputs.creative_flight_only }}
-        timeout-minutes: 13
+        timeout-minutes: 30
         run: xvfb-run -a -s '-screen 0 1024x768x24 -nolisten tcp +extension GLX' python -B qa/remote-ui/smoke.py creative-flight --root "$RUNNER_TEMP/starbridge" --fixture "$QA_FIXTURE" --evidence "$RUNNER_TEMP/starbridge-evidence"
       - name: Save the menu evidence
         if: always()

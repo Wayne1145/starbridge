@@ -2,6 +2,7 @@ gradle.beforeProject { project ->
     project.pluginManager.withPlugin('net.minecraftforge.gradle') {
         def qa = project.sourceSets.create('habitatUiQa') {
             java.srcDir(project.file('qa/habitat-ui/src/main/java'))
+            java.srcDir(project.file('qa/station-voyage/src/shared/java'))
             resources.srcDir(project.file('qa/habitat-ui/src/main/resources'))
             compileClasspath = project.sourceSets.main.compileClasspath + project.sourceSets.main.output
         }
