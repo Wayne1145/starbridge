@@ -1,39 +1,57 @@
 # Starbridge / 星航
 
-在 **Minecraft Java 1.20.1 / Forge** 用高级火箭（Advanced Rocketry）的发射台、组装机和原火箭发射自己搭建的船，亲自驾驶，去 Galacticraft、ExtraPlanets 和 GalaxySpace 的原世界探索。行星地形、地牢、Boss、钥匙和战利品由对应的原模组提供。
+在 **Minecraft Java 1.20.1 / Forge** 里，把高级火箭（Advanced Rocketry）的空间站变成你的飞船：在站上放一座舰桥，整座空间站就能飞往 Galacticraft、ExtraPlanets 和 GalaxySpace 的原世界。人和货物坐高级火箭的原版火箭，在空间站与星球地面之间往返。行星地形、地牢、Boss、钥匙和战利品由对应的原模组提供。
 
-## 安装 0.3 开发版
+| 载具 | 用途 |
+| --- | --- |
+| 高级火箭的火箭 | 从地面到空间站，再从空间站到它环绕的星球 |
+| 放了舰桥的空间站 | 在星图上的星球之间航行，方块、机器和站上的人一直留在太空 |
+| Valkyrien Skies 飞船 | 只在星球表面飞行，不能进入太空 |
 
-从公开预发布页下载 `starbridge-v0.3.0-pre.3.zip`。压缩包内有星航的两个 JAR、安装指南和上游原包版本清单。[v0.3.0-pre.3 下载](https://github.com/Wayne1145/starbridge/releases/tag/v0.3.0-pre.3)
+## 安装
 
-新建 Forge **47.4.28 / Java 17** 的实例。星航有主包和船坞附属两个文件。Retrofit **0.6.2-beta** 在 1.20.1 宿主中装载指定的 **1.7.10 原包**。客户端和服务器都需要高级火箭、LibVulpes、Galacticraft、Valkyrien Skies 及对应前置。两个星际扩展可以合装。CC:Tweaked 供想编程驾驶的玩家选装。[安装目录、文件和配置](docs/install-original.md) · [版本与校验值](pack/original-spaceflight.lock.json)
+> **空间站玩法还没有发布版。** 最新的预发布版 [v0.3.0-pre.5](https://github.com/Wayne1145/starbridge/releases/tag/v0.3.0-pre.5) 仍是旧玩法：把自己搭的船发射升空，整船降落。要玩本页介绍的内容，请从 `main` [自行构建](CONTRIBUTING.md)，或下载 [Build and test](https://github.com/Wayne1145/starbridge/actions/workflows/ci.yml) 最近一次成功运行附带的 `starbridge-0.3-dev`（需要登录 GitHub）。
 
-船主打开舰桥，在「舰船系统」点选已开机的 CC 电脑可以配对或解除。外部 AI 通过舰桥独立授权。接近行星时，在着陆图查看净空和占用标记，改选泊位后再降落。[舰桥设备列表](docs/images/devices/paired.png) · [泊位改选](docs/images/berths/reselected-map.png)
+1. 新建 Forge **47.4.28 / Java 17** 的实例。
+2. 把星航主包、Retrofit **0.6.2-beta**、Valkyrien Skies 和 Kotlin for Forge 放进 `mods/`。
+3. 把星航船坞附属、高级火箭、LibVulpes、Galacticraft 放进 `retrofit/mods/`。ExtraPlanets 和 GalaxySpace 可选，能同时安装。
 
-只看到星航自己的几件物品时，先在主菜单点 **模组 → Starbridge / 星航 → 配置**，打开「首航安装检查」。点任一组件可以查看它提供的玩法、原文件名、安装目录和获取方式。进入世界后，航图终端的「首次航行」里也有同一个入口。[只装主包时的界面](docs/images/flight-setup/main-only.png) · [缺少船坞时的文件位置](docs/images/flight-setup/missing-dock.png)
+客户端和服务器使用同一套文件。准确的文件名、目录和首次启动步骤见[安装说明](docs/install-original.md)，校验值见[版本清单](pack/original-spaceflight.lock.json)。
+
+如果游戏里只有星航自己的几件物品，在主菜单点 **模组 → Starbridge / 星航 → 配置**，「首航安装检查」会指出缺哪个文件、该放在哪里。[缺少船坞时的提示](docs/images/flight-setup/missing-dock.png)
 
 ## 第一趟登月
 
-1. 第一次拿到工作台时，打开原版「进度」，点「星航 · 首次航行」标签。将鼠标移到指南针和终端图标上可看下一步。拿到指南针后，在工作台配方书搜索并制作**航图终端**。对着空气使用它，点「造船从这里开始」切换俯视图和侧视图，照图摆出 3×3 的示例发射台、六格塔架和组装机。点「材料与配方」可以顺着样船零件查看材料和配方，例如从塔架查到钢棒。点「车间配方」还可查看小型压板器、原电池、燃煤发电机和隔热砖，配方会标出所需的药水品种。点「舰桥配方」能看到当前世界实际使用的合成九宫格。放置自己的舰桥控制台，再用终端右击它。绑定后仍能从舰桥上的「首次航行」回看图解。[发射台俯视图](docs/images/first-yard-plan.png) · [塔架侧视图](docs/images/first-yard-elevation.png) · [舰桥配方](docs/images/first-helm-recipe.png)
-2. 在发射台上搭船。右击原组装机查看可旋转的分层图，按扫描反馈补齐引擎、油箱、导航电脑和座椅。给原机供电，给原火箭加注推进剂，给舰桥充入驱动能源。单人可自己登船并点「本地入轨」。联机时，每位同行船员先在原火箭上登座，再由船长发射。[组装机操作和缺件示例](docs/shipyard.md)
-3. 在舰桥星图点选 **Galacticraft 月球**，选择手动驾驶或巡航。驾驶员在第三人称视角看到自己的船，点「舰船雷达」可以跟踪同行的飞船。船员可以在固定船舱上下楼、开箱和操作机器，右击舰桥看航线、船长和驾驶状态。靠近月球后，打开着陆仪点选位置，进入近地物理阶段。舱内右击供氧器查看密封与剩余氧气。[太空驾驶席](docs/images/orbital-helm.png) · [着陆仪](docs/images/lunar-approach.png) · [供氧面板](docs/images/lunar-cabin-oxygen.png)
-4. 在星图选中月球，点「月面出舱装备」→「打开氧气装备栏」，把面罩、供氧设备和满氧气瓶拖进自己的原装备槽。船员也能从未绑定的终端直接打开。安装 GalaxySpace 后，露天甲板在月球白昼也有辐射。已验证的装备组合是四件 GalaxySpace 太空服，每件用高级火箭化学反应器做气密处理，再配星际供氧装备。[船长的装备入口](docs/images/equipment/helm.png) · [船员的装备入口](docs/images/equipment/crew-guide.png) · [原装备栏](docs/images/equipment/original-slots.png) · [GalaxySpace 防护装备](docs/images/moon-equipment.png) · [双人航程实测](docs/original-radiation-verification.json)
+1. **拿到航图终端。** 做出工作台后打开原版「进度」，按「星航 · 首次航行」的提示取得指南针，再合成航图终端。对着空气使用终端可以看图解和配方。[发射台俯视图](docs/images/first-yard-plan.png) · [塔架侧视图](docs/images/first-yard-elevation.png)
+2. **造火箭。** 照图搭 3×3 发射台、六格塔架和火箭组装机，在台上搭好火箭，扫描后组装。供电、制作推进剂和加注都用高级火箭的原版做法。
+3. **发射空间站。** 在空间站组装机里把空间站打包，把空间站和空间站芯片装进一枚无人火箭发射。空间站会出现在地球轨道上。
+4. **登站装舰桥。** 另一枚火箭插上这块芯片，坐它登站。把舰桥放在站上，旁边放发电机或太阳能板，也可以接电缆。舰桥只接受供电，不能手持煤炭充能。[舰桥配方](docs/images/first-helm-recipe.png)
+5. **飞往月球。** 右击舰桥打开星图，选 Galacticraft 月球，再选手动驾驶或自动巡航。[太空驾驶席](docs/images/orbital-helm.png)
+6. **选降落点并入轨。** 接近月球后，在入轨仪上点选火箭降落点，勘测通过后点「进入轨道」。这时扣除航费，空间站进入月球轨道。
+7. **下到月面。** 坐停在站上、插着本站芯片的火箭出发，它会降落在刚才选的位置。落地后可以用终端标记火箭位置，方便步行返回。[勘察图](docs/images/survey/surface-map.png)
+8. **返航。** 坐火箭回到空间站，在星图上选母港。母港的降落点以世界出生点为中心选择。
 
-   出发前在同一页点「野外口粮」，可以看见本服工作台配方和背包里有几份。测试组合的原配方是一个星际罐体加两个生马铃薯。安装 GalaxySpace 时，这份罐头能在月面露天吃，普通烤土豆需要有氧环境。[野外口粮](docs/images/survey/lunar-rations.png)
+等级更高的星球要先校准导航：手持相应等级的火箭图纸或火箭右击舰桥，或在星图里点「航线校准」。图纸会被用掉，火箭会绑定到这座舰桥。
 
-   下船前站在甲板上，手持航图终端，点舰桥星图右上角带地图图标的「地表勘察」，再点「在此标记飞船」。在野外也能按住潜行键再按使用键开图。选「飞船」并关图后，手持终端就能看到返船方向和距离。[舰桥入口](docs/images/survey/helm-survey-entry.png) · [勘察图](docs/images/survey/surface-map.png) 穿好装备后探索月球地牢。击败进化骷髅、拾取钥匙并打开原宝箱，把奖励装上原船。回到舰桥点选「母港」返航。[地牢原宝箱](docs/images/original-moon-reward-menu.png) · [把月球战利品装船](docs/images/moon-cargo-menu.png)
+## 航行规则
 
-船主可以在舰桥「舰船系统」配对 CC:Tweaked 电脑、授予或撤销外部控制。在太空驾驶席输入推力可以人工接管。单人主机或专服管理员可以按需开启本机的 MCP 服务。[电脑与 MCP 使用方法](docs/mcp.md) · [实际 Lua 和 MCP 操作](docs/computer-flight-verification.json)
+- **造价和速度。** 舰桥会逐块测量整座空间站。方块越多越耗能；高级火箭引擎（rocketmotor）越多，加速和极速越高；每个燃料罐（fueltank）降低 5% 能耗，最多 40%，同时让舰桥多存 250,000 FE。
+- **能量。** 起航前要存够航费、返程储备和加减速用量，星图会列出每条航线的需求。能量超过舰桥容量时要加装燃料罐。
+- **风险。** 部分航线有陨石带，速度低于 80 格/秒就不会受损。完整度归零时空间站会自动返航，站内物品不会丢失。推进故障会让推力减半，手持两个铁锭右击舰桥即可修复。在求救信标 60 格内停稳 5 秒，可以收到一批物资。
+- **服务器开关。** `/gamerule starbridgeOrbitEvents false` 关闭上述事件；`/gamerule starbridgeNativeWarp false` 关闭高级火箭自带的跃迁监视器，只允许用舰桥移动空间站。
+- **电脑和 AI。** 舰桥可以配对 CC:Tweaked 电脑，也可以授权本机的 MCP 服务，两者都是可选的。[使用方法](docs/mcp.md)
 
-### 船况、能耗和航行风险
+## 从旧版本升级
 
-- **船况决定价格和速度。** 打开星图时，舰桥会逐块测量船体：方块越多，飞行越耗能；高级火箭引擎（rocketmotor）越多，轨道里加速和极速越高；每个燃料罐（fueltank）降低 5% 能耗，最多 40%，同时让核心多存 250,000 FE。星图右侧显示船体、引擎、油箱、推重比和能耗倍率。
-- **能量要备足。** 一块煤现在只换 32,000 FE。小船往返月球大约要 4 块煤，百格货船要一组左右，或者接入高级火箭发电。航线需要的能量超过核心容量时，星图会提示加装燃料罐。
-- **太空段有风险，但不会丢船。** 部分航线上有陨石带，雷达上显示为橙色；以 80 格/秒以下的速度通过不会受损，硬闯会损伤船体。船体完整度归零时，飞船自动返回出发港，着陆时照常收费。偶尔会发生推进故障，推力减半，由任意船员在船舱里手持两个铁锭右键核心修复。部分航程会出现求救信标：绕路过去在 60 格内停稳 5 秒，物资会送进船舱的箱子。不想要这些事件的服务器可以执行 `/gamerule starbridgeOrbitEvents false`。
-- **导航校准要付出代价。** 背包里的图纸用于校准时会被用掉；火箭不会被用掉，但会绑定到这艘船，不能再校准别的船。NASA 工作台的图纸页只能校准你自己的船。
-- **舱内供氧器**除了星航氧气罐，也接受 Galacticraft 氧气瓶（按余量取氧）和高级火箭液氧桶（退还空桶）。
+旧玩法里已经起飞的载人火箭和舱段航程，`0.3.x` 会继续帮你飞完，但不能再开始新的。**`0.4.0` 会移除这套旧流程**，升级到 `0.4.0` 之前，请先让所有旧飞船降落。
 
 ## 实测范围
+
+**空间站玩法**在专用服务器上用全套原包飞过完整一圈（2026-12-27）。驾驶员是服务器里的模拟玩家，生存模式、没有管理员权限，但设为不受伤害。空间站从地球轨道依次飞往月球、母港和火星，每一站都坐同一枚原版火箭落到选定位置，再从原地发射回站。重启后空间站仍在火星轨道，降落点都在。[测试内容与运行方法](qa/station-voyage/README.md) · [测试报告](docs/test-report.md)
+
+**还没有验证：** 图形客户端里的操作和画面、真人玩家、与 Valkyrien Skies 同时安装、用火箭把空间站发射上天，以及在星球上的供氧。
+
+以下是旧玩法（整船升空、整船降落）的记录，不能用来证明空间站玩法：
 
 - 两名无管理员权限的生存玩家在两个扩展同时启用时，乘高级火箭的原火箭抵达 Galacticraft 原月球。工程师用首领掉落的钥匙打开原宝箱，装船带回一枚命名牌，返程断线后重新登上原船。测试预置了船体、装备、能源、战斗药效和地牢位置。此前两次航程分别带回火药和小麦。[全扩展联飞](docs/original-radiation-verification.json) · [先前双人航程](docs/original-crew-verification.json)
 - 单人新档验证了实际配方解锁、合成与首航界面。在另一个关闭作弊的存档，船长操作了供氧、近地推力和制动，随后第二套客户端成功加入局域网。[单人及联机记录](docs/first-flight-and-lan.json)

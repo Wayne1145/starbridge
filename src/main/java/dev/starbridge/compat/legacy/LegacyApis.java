@@ -60,6 +60,12 @@ public final class LegacyApis {
     public static final String LEGACY_PLAYER = "net.minecraft.entity.player.EntityPlayer";
     public static final Ref PLAYER_MP = type("retrofit", LEGACY, "net.minecraft.entity.player.EntityPlayerMP");
     public static final Ref PLAYER_UUID = method("retrofit", LEGACY, "net.minecraft.entity.player.EntityPlayerMP", "func_110124_au");
+    private static final String LEGACY_ENTITY = "net.minecraft.entity.Entity";
+    /** {@code mountEntity}, {@code ridingEntity}, {@code isDead} and the world's {@code loadedEntityList}. */
+    public static final Ref ENTITY_MOUNT = method("retrofit", LEGACY, LEGACY_ENTITY, "func_70078_a", LEGACY_ENTITY);
+    public static final Ref ENTITY_VEHICLE = field("retrofit", LEGACY, LEGACY_ENTITY, "field_70154_o");
+    public static final Ref ENTITY_DEAD = field("retrofit", LEGACY, LEGACY_ENTITY, "field_70128_L");
+    public static final Ref WORLD_ENTITIES = field("retrofit", LEGACY, "net.minecraft.world.World", "field_72996_f");
     public static final Ref SIDE_SERVER = field("retrofit", LEGACY, "cpw.mods.fml.relauncher.Side", "SERVER");
     public static final Ref NEW_NBT = constructor("retrofit", LEGACY, "net.minecraft.nbt.NBTTagCompound");
 
@@ -97,11 +103,20 @@ public final class LegacyApis {
     private static final String STATION = AR + "api.stations.ISpaceObject";
     public static final Ref SPACE_DIM_ID = field("advancedrocketry", LEGACY, AR + "api.Configuration", "spaceDimId");
     public static final Ref SPACE_MANAGER = method("advancedrocketry", LEGACY, STATIONS, "getSpaceManager");
+    public static final Ref STATION_LIST = method("advancedrocketry", LEGACY, STATIONS, "getSpaceObjects");
     public static final Ref STATION_AT = method("advancedrocketry", LEGACY, STATIONS, "getSpaceStationFromBlockCoords", "int", "int");
     public static final Ref STATIONS_ORBITING = method("advancedrocketry", LEGACY, STATIONS, "getSpaceStationsOrbitingPlanet", "int");
     public static final Ref STATION_MOVE = method("advancedrocketry", LEGACY, STATIONS, "moveStationToBody", STATION, "int");
     public static final Ref STATION_ID = method("advancedrocketry", LEGACY, STATION, "getId");
     public static final Ref STATION_ORBITING = method("advancedrocketry", LEGACY, STATION, "getOrbitingPlanetId");
+    public static final Ref STATION_PROPERTIES = method("advancedrocketry", LEGACY, STATION, "getProperties");
+    private static final String WORLDS = AR + "dimension.DimensionManager";
+    public static final Ref WORLD_LIST = method("advancedrocketry", LEGACY, WORLDS, "getInstance");
+    public static final Ref WORLD_LISTED = method("advancedrocketry", LEGACY, WORLDS, "isDimensionCreated", "int");
+    private static final String WORLD_PROPERTIES = AR + "dimension.DimensionProperties";
+    public static final Ref NEW_WORLD_PROPERTIES = constructor("advancedrocketry", LEGACY, WORLD_PROPERTIES, "int");
+    public static final Ref SET_PARENT_WORLD = method("advancedrocketry", LEGACY, WORLD_PROPERTIES, "setParentPlanet",
+            WORLD_PROPERTIES, "boolean");
     public static final Ref STATION_DESTINATION = method("advancedrocketry", LEGACY, STATION, "getDestOrbitingBody");
     public static final Ref STATION_FREE_PAD = method("advancedrocketry", LEGACY, STATION, "hasFreeLandingPad");
     public static final Ref ROCKET_DESTINATION = declaredField("advancedrocketry", LEGACY, ROCKET, "destinationDimId");

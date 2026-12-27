@@ -299,31 +299,6 @@ public final class VsShipBackend implements AutoCloseable {
         return new CabinAssembly(shipId, delta.getX(), delta.getY(), delta.getZ());
     }
 
-    /** Move the physical ship's actual cells out of VS storage into a vacant, fixed berth in this level. */
-    public CabinAssembly detachCabin(net.minecraft.server.level.ServerLevel level, long shipId, Set<net.minecraft.core.BlockPos> blocks,
-                                      StorageBounds box, net.minecraft.core.BlockPos targetCenter) {
-        Object ship = loadedShip(level,shipId).orElseThrow(() -> new BackendException("Surface ship has not loaded"));
-        Class<?> assembler = load(ASSEMBLER);
-        var first = new net.minecraft.core.BlockPos(box.minX,box.minY,box.minZ);
-        var last = new net.minecraft.core.BlockPos(box.maxX,box.maxY,box.maxZ);
-        var target = new org.joml.Vector3i(targetCenter.getX(),targetCenter.getY(),targetCenter.getZ());
-        Object result = invoke(assembler,"moveBlocksFromTo",level,Set.copyOf(blocks),ship,null,first,last,target,true);
-        if (!Boolean.TRUE.equals(invoke(result,"getWasSuccessful"))) throw new BackendException("The surface cabin could not undock");
-        // moveBlocksFromTo pastes from ceil(targetCenter - span / 2), independently of ship mass.
-        return new CabinAssembly(shipId, targetCenter.getX()-(box.maxX-box.minX+1)/2-box.minX,
-                targetCenter.getY()-(box.maxY-box.minY+1)/2-box.minY,
-                targetCenter.getZ()-(box.maxZ-box.minZ+1)/2-box.minZ);
-    }
-
-    /** Release only the emptied body after the moving cabin has been verified in its fixed berth. */
-    public void retireEmptyShip(net.minecraft.server.level.ServerLevel level, long shipId) {
-        Object ship = shipRecord(level,shipId).orElse(null);
-        if (ship == null) return;
-        try {
-            Object assembler = load(ASSEMBLER).getField("INSTANCE").get(null);
-            invoke(assembler,"deleteShip",level,ship,false,false);
-        } catch (ReflectiveOperationException e) { throw failure("Missing ship assembler singleton",e); }
-    }
     public Vector gravity(Object serverLevel) {
         String dimension = dimensionId(serverLevel);
         Object resolver = load("org.valkyrienskies.mod.common.config.DimensionParametersResolver");

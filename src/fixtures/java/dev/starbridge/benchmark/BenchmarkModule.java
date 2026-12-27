@@ -3,6 +3,7 @@ package dev.starbridge.benchmark;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.starbridge.Starbridge;
+import dev.starbridge.assembly.AssemblyModule;
 import dev.starbridge.block.ShipCoreBlockEntity;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.commands.CommandSourceStack;
@@ -122,6 +123,27 @@ public final class BenchmarkModule {
                                         .executes(context -> create(context.getSource(),
                                                 IntegerArgumentType.getInteger(context, "length"),
                                                 IntegerArgumentType.getInteger(context, "machines")))))));
+        // Adds "benchmark" to the assembly command of the released mod.
+        event.getDispatcher().register(Commands.literal("starbridge_assemble")
+                .then(Commands.literal("benchmark").requires(source -> source.hasPermission(2))
+                        .executes(context -> assemble(context.getSource()))));
+    }
+
+    private int assemble(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (!player.level().dimension().equals(SHIPYARD)) return fail(source, "Enter the benchmark shipyard first.");
+        CompletedBuild build = getLastBuild(player.getUUID()).orElse(null);
+        if (build == null) return fail(source, "No completed benchmark belongs to you.");
+        if (!player.serverLevel().hasChunkAt(build.core())) return fail(source, "Benchmark core chunk is not loaded.");
+        if (!(player.serverLevel().getBlockEntity(build.core()) instanceof ShipCoreBlockEntity core)
+                || !core.authorized(player)) return fail(source, "The benchmark core is missing or no longer authorized.");
+        core.register();
+        player.getPersistentData().putUUID("starbridge:selected_core", core.id());
+        BlockPos maximum = build.origin().offset(build.length() - 1, build.height() - 1, build.width() - 1);
+        Set<Long> positions = new HashSet<>();
+        for (BlockPos position : build.positions()) positions.add(position.asLong());
+        UUID owner = player.getUUID();
+        return AssemblyModule.scanGenerated(source, player, core, build.origin(), maximum, positions, () -> forgetLastBuild(owner));
     }
 
     private int enter(CommandSourceStack source) throws CommandSyntaxException {

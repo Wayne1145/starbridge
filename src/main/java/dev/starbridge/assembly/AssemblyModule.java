@@ -2,8 +2,6 @@ package dev.starbridge.assembly;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.starbridge.Starbridge;
-import dev.starbridge.benchmark.BenchmarkModule;
-import dev.starbridge.benchmark.CompletedBuild;
 import dev.starbridge.block.ShipCoreBlockEntity;
 import dev.starbridge.command.StarbridgeCommands;
 import dev.starbridge.compat.vs.VsShipBackend;
@@ -72,10 +70,14 @@ public final class AssemblyModule {
     private final Map<UUID, Job> jobs = new LinkedHashMap<>();
     private final Map<UUID, String> lastResults = new HashMap<>();
     private ExecutorService backupWriter;
+    private static AssemblyModule instance;
     private int nextJob;
 
     private AssemblyModule() { }
-    public static void register() { MinecraftForge.EVENT_BUS.register(new AssemblyModule()); }
+    public static void register() {
+        instance = new AssemblyModule();
+        MinecraftForge.EVENT_BUS.register(instance);
+    }
 
     @SubscribeEvent
     public void commands(RegisterCommandsEvent event) {
@@ -86,8 +88,6 @@ public final class AssemblyModule {
                                         .executes(context -> scan(context.getSource(),
                                                 BlockPosArgument.getBlockPos(context, "from"),
                                                 BlockPosArgument.getBlockPos(context, "to"))))))
-                .then(Commands.literal("benchmark").requires(source -> source.hasPermission(2))
-                        .executes(context -> benchmark(context.getSource())))
                 .then(Commands.literal("confirm").executes(context -> confirm(context.getSource())))
                 .then(Commands.literal("cancel").executes(context -> cancel(context.getSource())))
                 .then(Commands.literal("status").executes(context -> status(context.getSource()))));
@@ -96,27 +96,17 @@ public final class AssemblyModule {
     private int scan(CommandSourceStack source, BlockPos from, BlockPos to) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         ShipCoreBlockEntity core = StarbridgeCommands.selected(source);
-        return prepare(source, player, core, from, to, false, null);
+        return prepare(source, player, core, from, to, null, null);
     }
 
-    private int benchmark(CommandSourceStack source) throws CommandSyntaxException {
-        ServerPlayer player = source.getPlayerOrException();
-        if (!player.level().dimension().equals(BenchmarkModule.SHIPYARD)) return fail(source, "Enter the benchmark shipyard first.");
-        CompletedBuild build = BenchmarkModule.getLastBuild(player.getUUID()).orElse(null);
-        if (build == null) return fail(source, "No completed benchmark belongs to you.");
-        if (!player.serverLevel().hasChunkAt(build.core())) return fail(source, "Benchmark core chunk is not loaded.");
-        if (!(player.serverLevel().getBlockEntity(build.core()) instanceof ShipCoreBlockEntity core)
-                || !core.authorized(player)) return fail(source, "The benchmark core is missing or no longer authorized.");
-        core.register();
-        player.getPersistentData().putUUID("starbridge:selected_core", core.id());
-        BlockPos maximum = build.origin().offset(build.length() - 1, build.height() - 1, build.width() - 1);
-        Set<Long> originalPositions = new HashSet<>();
-        for (BlockPos position : build.positions()) originalPositions.add(position.asLong());
-        return prepare(source, player, core, build.origin(), maximum, true, originalPositions);
+    /** Scans a generated hull, which must consist of exactly {@code positions}; {@code onAssembled} runs once it is a ship. */
+    public static int scanGenerated(CommandSourceStack source, ServerPlayer player, ShipCoreBlockEntity core,
+                                    BlockPos from, BlockPos to, Set<Long> positions, Runnable onAssembled) {
+        return instance.prepare(source, player, core, from, to, onAssembled, positions);
     }
 
     private int prepare(CommandSourceStack source, ServerPlayer player, ShipCoreBlockEntity core,
-                        BlockPos from, BlockPos to, boolean benchmark, Set<Long> expectedPositions) {
+                        BlockPos from, BlockPos to, Runnable onAssembled, Set<Long> expectedPositions) {
         if (jobs.containsKey(player.getUUID())) return fail(source, "A selection already exists. Use status or cancel first.");
         if (jobs.size() >= 4) return fail(source, "Four assembly jobs are already active; try again after one completes.");
         if (core.getLevel() != player.serverLevel()) return fail(source, "The selected core must be in your current dimension.");
@@ -131,7 +121,7 @@ public final class AssemblyModule {
             ServerLevel level = player.serverLevel();
             if (bounds.minY() < level.getMinBuildHeight() || bounds.maxY() >= level.getMaxBuildHeight())
                 return fail(source, "Selection exceeds this dimension's build height.");
-            Job job = new Job(player.getUUID(), level, core.id(), core.owner(), corePos.immutable(), bounds, benchmark, expectedPositions);
+            Job job = new Job(player.getUUID(), level, core.id(), core.owner(), corePos.immutable(), bounds, onAssembled, expectedPositions);
             jobs.put(player.getUUID(), job);
             lastResults.remove(player.getUUID());
             source.sendSuccess(() -> Component.translatable("starbridge.assembly.scanning",
@@ -248,7 +238,7 @@ public final class AssemblyModule {
         String result = "Assembled and parked ship " + ship + " from " + selected.size() + " blocks in " + millis
                 + " ms (final validation + synchronous assembly). Backup: " + job.backupPath
                 + ". Core selection retains UUID " + job.coreId + "; supply energy and use /starbridge launch when ready.";
-        if (job.benchmark) BenchmarkModule.forgetLastBuild(job.owner);
+        if (job.onAssembled != null) job.onAssembled.run();
         complete(job, result);
         Starbridge.LOGGER.info("Assembly completed owner={} core={} ship={} blocks={} millis={} backup={}",
                 job.owner, job.coreId, ship, selected.size(), millis, job.backupPath);
@@ -333,7 +323,7 @@ public final class AssemblyModule {
         final String dimensionName;
         final BlockPos corePosition;
         final SelectionBounds bounds;
-        final boolean benchmark;
+        final Runnable onAssembled;
         final Set<Long> expectedPositions;
         final Map<Long, BlockSnapshot> blocks = new LinkedHashMap<>();
         final Set<ChunkPos> tickets = new HashSet<>();
@@ -346,9 +336,9 @@ public final class AssemblyModule {
         Path backupPath;
 
         Job(UUID owner, ServerLevel level, UUID coreId, UUID coreOwner, BlockPos corePosition,
-            SelectionBounds bounds, boolean benchmark, Set<Long> expectedPositions) {
+            SelectionBounds bounds, Runnable onAssembled, Set<Long> expectedPositions) {
             this.owner = owner; this.level = level; this.coreId = coreId; this.coreOwner = coreOwner;
-            this.corePosition = corePosition; this.bounds = bounds; this.benchmark = benchmark;
+            this.corePosition = corePosition; this.bounds = bounds; this.onAssembled = onAssembled;
             this.expectedPositions = expectedPositions;
             dimensionName = level.dimension().location().toString();
         }

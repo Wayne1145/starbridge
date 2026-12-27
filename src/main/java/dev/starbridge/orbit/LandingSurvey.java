@@ -57,8 +57,8 @@ final class LandingSurvey {
         hull = bounds;
         level = port.level();
         home = port.home() == null ? null : LandingMap.homeAnchor(port.home(), x, z);
-        cx = home == null ? x : Mth.floor(home.x);
-        cz = home == null ? z : Mth.floor(home.z);
+        cx = home == null ? port.origin().getX() + x : Mth.floor(home.x);
+        cz = home == null ? port.origin().getZ() + z : Mth.floor(home.z);
         width = bounds.maxX() - bounds.minX() + 1;
         height = bounds.maxY() - bounds.minY() + 1;
         depth = bounds.maxZ() - bounds.minZ() + 1;

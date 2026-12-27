@@ -95,7 +95,7 @@
   "orbit.starbridge.no_fuel": "Add fuel at the bridge. Landing and return energy is reserved.",
   "orbit.starbridge.unavailable": "Flight controls are unavailable.",
   "orbit.starbridge.leave_cabin": "The helm is paused. Return aboard and reopen the bridge.",
-  "orbit.starbridge.board": "Assemble your rocket, then board its fixed cabin to use the orbital helm.",
+  "orbit.starbridge.board": "Board the space station that carries this helm to use the orbital controls.",
   "orbit.starbridge.already": "This ship already has a course. Reopen the bridge to resume it.",
   "orbit.starbridge.choose": "Choose another available celestial body.",
   "orbit.starbridge.launch_fuel": "Add fuel for powered flight, landing and the return trip.",

@@ -1,5 +1,21 @@
 # Verification log
 
+## 2026-12-27 · Station voyage: crewed round trips to the Moon, home and Mars
+
+A local dedicated Forge 47.4.28 server with the full original packs ran `qa/station-voyage` against the release jar and the rebuilt dock add-on, on a fresh world. Valkyrien Skies was left out because its physics library crashes on this machine when it opens about 90 dimensions.
+
+- One simulated pilot in survival mode, without operator rights but set to take no damage, flew one station from the Earth to the Moon, back home and on to Mars. The fares were 60,000, 60,000 and 160,000 FE. The helm, the pilot and 17 diamonds in a chest stayed in place on every leg.
+- At each stop the pilot rode the same original rocket down to the surveyed site and launched from there back to the station deck. The run checks that the pilot is seated after each landing and after each return.
+- After each of two restarts the station was still in orbit of Mars and all three landing sites were kept. A second station, saved in orbit of a world that does not exist, was brought back to the Earth.
+
+The flight log holds nine "Can't keep up" warnings, at departures and world changes. Most report 2 to 5 seconds; arriving above the Moon took 7 seconds and above Mars 10. The server kept pace on the ground and while cruising.
+
+The first runs failed and led to these fixes, each confirmed by the final run: stations stayed at the Earth when sent to any world but the Moon; crewed rockets refused to launch for such worlds; every home landing site was reported as occupied; the crew fell out of the rocket when it changed worlds; a second launch from the same pad stopped at 1,000 blocks against the invisible remains of the first; Mars ground was ticked block by block and slowed the server; and a restart moved the station from Mars back to the Earth.
+
+The same tree passed 140 unit tests, 14 game tests, the dock add-on's check against Advanced Rocketry 1.4.0-32 and 24 MCP bridge tests. The release jar contains no test fixtures.
+
+Not covered: the graphical client, real players, Valkyrien Skies installed together, launching a station from the ground with a rocket, breathing on the surface, navigation calibration, power generation on the station and random orbit events. The hosted workflows were not run; `creative-flight` still tests the removed cabin flow.
+
 ## 2026-11-29 · Round 5: batched orbit drawing, finer hulls, hull breach cost
 
 Branch `round5-polish` (`eaa0c76`) on hosted Linux runners with the full original packs:
@@ -196,7 +212,7 @@ On a local dedicated server, `OrbitCaptain` and `OrbitEngineer` traveled from th
 | Moon berth | 188,000 FE | 2 | Same counts. The fixture then added 5 amethyst shards to a second chest slot. |
 | Home berth | 176,000 FE | 2 | 17 diamonds, 5 items in the return slot and 8 across the furnace input and output |
 
-Each leg charged 12,000 FE. The fixture assembled a parked 7 × 7 iron deck with a flight core, chest and furnace. It seeded the journal prerequisites for both players, gave the captain the Moon discovery, placed both on deck and invoked the usual departure method on the server. The furnace started with 8 iron ore and 3 coal. Its check summed the input and output counts, leaving the smelting rate and remaining fuel unmeasured. At the Moon berth the server opened the engineer's container, wrote the shards directly and closed it. The test checked the return slot's count. Manual telescope use, client inventory clicks and use of machinery on a moving deck still need a gameplay test. [DedicatedVoyageSmoke.java](../src/main/java/dev/starbridge/testing/DedicatedVoyageSmoke.java)
+Each leg charged 12,000 FE. The fixture assembled a parked 7 × 7 iron deck with a flight core, chest and furnace. It seeded the journal prerequisites for both players, gave the captain the Moon discovery, placed both on deck and invoked the usual departure method on the server. The furnace started with 8 iron ore and 3 coal. Its check summed the input and output counts, leaving the smelting rate and remaining fuel unmeasured. At the Moon berth the server opened the engineer's container, wrote the shards directly and closed it. The test checked the return slot's count. Manual telescope use, client inventory clicks and use of machinery on a moving deck still need a gameplay test. [DedicatedVoyageSmoke.java](../src/fixtures/java/dev/starbridge/testing/DedicatedVoyageSmoke.java)
 
 During both transfers, VS logged physics frames for ship 43 while it could not find that ID. The server also reported being 2,213 ms (44 ticks) behind after lunar arrival. The run did not profile the cause or individual transfer timings. The fixture timer reached 1,440 server ticks including the wait for the crew to log in. Large crewed ships, sustained 10–30-player operation, restart recovery and continuous flight between worlds require separate tests.
 

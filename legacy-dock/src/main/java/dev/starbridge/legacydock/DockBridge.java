@@ -26,6 +26,13 @@ public final class DockBridge {
             return upgrade!=null && blockAt.invoke(world,x,y+1,z)==upgrade ? MAX_LENGTH : 16;
         } catch (ReflectiveOperationException e) { throw new IllegalStateException("Cannot inspect the Advanced Rocketry monitoring station",e); }
     }
+    /** A world is in its own system. Advanced Rocketry denies that for worlds it does not list, so no rocket could leave them. */
+    public static boolean sameSystem(Object worlds,int target,int from) {
+        if(target==from) return true;
+        try {
+            return (Boolean)worlds.getClass().getMethod("areDimensionsInSamePlanetMoonSystem",int.class,int.class).invoke(worlds,target,from);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException("Cannot compare Advanced Rocketry worlds",e); }
+    }
     /** Original packets for small rockets retain the one-byte layout. Each longer axis uses an extension marker. */
     public static ByteBuf writeAxis(ByteBuf out,int length) {
         if(length<1||length>MAX_LENGTH) throw new IllegalArgumentException("Invalid rocket dimension");
