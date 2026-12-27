@@ -46,6 +46,12 @@ public final class StationCamp {
     static volatile TestStation station;
     static volatile Leg leg;
     static volatile boolean ready, galacticraft, galacticraftReady;
+    /**
+     * The original mod sends each new station to the clients while it is still packed. Here both sides share the station,
+     * so that message would pack it again if it came late. In play the station's own launch lies between.
+     */
+    static volatile boolean registered, clientKnows;
+    private static Object module;
     static volatile String status = "";
 
     private StationCamp() {}
@@ -56,7 +62,10 @@ public final class StationCamp {
         var server = event.getServer();
         if (server.isDedicatedServer() || server.getPlayerList().getPlayers().isEmpty()) return;
         var pilot = server.getPlayerList().getPlayers().get(0);
-        if (station == null) furnish(server, pilot);
+        if (module == null) {
+            module = TestStation.register();
+            registered = true;
+        } else if (station == null) { if (clientKnows) furnish(server, pilot); }
         else if (!ready) ready = NativeRocket.parked(TestStation.space(server), station.pad(), station.id()) != null;
         else if (leg != null) follow(server, pilot, leg);
         else if (galacticraft && !galacticraftReady) galacticraftPad(server, pilot);
@@ -66,7 +75,7 @@ public final class StationCamp {
         NativeRocket.require(pilot.isCreative(), "Expected creative mode");
         server.getGameRules().getRule(OrbitModule.ORBIT_EVENTS).set(false, server); // Debris and faults are random.
         var space = TestStation.space(server);
-        var built = TestStation.build(space, pilot.getUUID());
+        var built = TestStation.build(space, pilot.getUUID(), module);
         var helm = built.helm();
         pilot.teleportTo(space, helm.getX() + .5, helm.getY(), helm.getZ() + 1.5, 180, 0);
         NativeRocket.assemble(space, built.pad());
@@ -107,6 +116,8 @@ public final class StationCamp {
             }
             return;
         }
+        int orbiting = StationLink.stationAt(station.helm()).orElseThrow().orbiting();
+        NativeRocket.require(orbiting == world, "The station left its orbit of " + leg.target + " for " + orbiting);
         if (!leg.aimed) {
             var chip = NativeRocket.chipSite(NativeRocket.in(space).get(0), world);
             leg.aimed = chip != null && chip[0] == leg.landing.getX() + .5 && chip[2] == leg.landing.getZ() + .5;

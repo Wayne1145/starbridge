@@ -26,8 +26,9 @@ public record TestStation(int id, BlockPos helm, BlockPos pad, UUID ship) {
         throw new IllegalStateException("No world for Advanced Rocketry's space dimension");
     }
 
-    public static TestStation build(ServerLevel space, UUID captain) throws ReflectiveOperationException {
-        Object station = orbiting();
+    /** Unpacks a {@link #register registered} station and puts a deck, a helm and a chest on it. */
+    public static TestStation build(ServerLevel space, UUID captain, Object station) throws ReflectiveOperationException {
+        unpack(station);
         Object middle = NativeRocket.call(station, "getSpawnLocation");
         int x = middle.getClass().getField("x").getInt(middle), z = middle.getClass().getField("z").getInt(middle);
         var deck = new BlockPos(x, 128, z);
@@ -48,15 +49,18 @@ public record TestStation(int id, BlockPos helm, BlockPos pad, UUID ship) {
         return new TestStation((int) LegacyContract.invoke(LegacyApis.STATION_ID, station), helm, deck.offset(2, 1, 2), core.id());
     }
 
-    /** What a launched station module does on reaching orbit, without the module's own blocks. */
-    static Object orbiting() throws ReflectiveOperationException {
-        var loader = LegacyContract.retrofitGameLoader();
-        Object manager = LegacyContract.invoke(LegacyApis.SPACE_MANAGER, null);
-        Object station = loader.loadClass("zmaster587.advancedRocketry.stations.SpaceObject").getConstructor().newInstance();
-        NativeRocket.call(manager, "registerSpaceObject", station, -1);
-        NativeRocket.call(station, "onModuleUnpack", loader.loadClass("zmaster587.advancedRocketry.util.StorageChunk").getConstructor().newInstance());
-        NativeRocket.call(manager, "moveStationToBody", station, 0);
+    /** What the original station assembler does on the ground. */
+    public static Object register() throws ReflectiveOperationException {
+        Object station = LegacyContract.retrofitGameLoader().loadClass("zmaster587.advancedRocketry.stations.SpaceObject").getConstructor().newInstance();
+        NativeRocket.call(LegacyContract.invoke(LegacyApis.SPACE_MANAGER, null), "registerSpaceObject", station, -1);
         return station;
+    }
+
+    /** What the launched station module does on reaching orbit, without the module's own blocks. */
+    static void unpack(Object station) throws ReflectiveOperationException {
+        var blocks = LegacyContract.retrofitGameLoader().loadClass("zmaster587.advancedRocketry.util.StorageChunk").getConstructor().newInstance();
+        NativeRocket.call(station, "onModuleUnpack", blocks);
+        NativeRocket.call(LegacyContract.invoke(LegacyApis.SPACE_MANAGER, null), "moveStationToBody", station, 0);
     }
 
     /** A generator beside the helm does this in play. */

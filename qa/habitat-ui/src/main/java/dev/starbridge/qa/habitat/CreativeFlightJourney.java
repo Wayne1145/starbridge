@@ -58,12 +58,13 @@ public final class CreativeFlightJourney {
     private static final List<String> flown = new ArrayList<>();
     private static Step step = Step.STATION;
     /** {@code mark} is when this step last did something, 0 before that. */
-    private static int since, waitUntil, mark, site, shots;
+    private static int since, waitUntil, mark, site, shots, knownFor;
     private static boolean gcFlew, inventoryClosed, launchedByKey = true;
 
     private CreativeFlightJourney() {}
 
     static void client(Minecraft mc, int ticks) throws Exception {
+        if (StationCamp.registered && !StationCamp.clientKnows && ++knownFor == 20) StationCamp.clientKnows = true;
         if (Files.isRegularFile(RESULT) || !StationCamp.ready || ticks < waitUntil) return;
         var p = mc.player;
         var sc = mc.screen;

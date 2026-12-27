@@ -191,7 +191,7 @@ final class StationFlight {
         refuseOnTheGround(server.overworld());
 
         space = TestStation.space(server);
-        station = TestStation.build(space, CAPTAIN);
+        station = TestStation.build(space, CAPTAIN, TestStation.register());
         helm = station.helm();
         pilot.teleportTo(space, helm.getX() + .5, helm.getY(), helm.getZ() + 1.5, 180, 0);
         NativeRocket.assemble(space, station.pad());
@@ -243,7 +243,8 @@ final class StationFlight {
 
     /** A second station, saved in orbit of a world no mod provides; the next start has to bring it home. */
     private void leaveStranded() throws Exception {
-        Object stranded = TestStation.orbiting();
+        Object stranded = TestStation.register();
+        TestStation.unpack(stranded);
         StationLink.enterOrbit(stranded, SavedStation.NO_WORLD);
         require((int) LegacyContract.invoke(LegacyApis.STATION_ORBITING, stranded) == SavedStation.NO_WORLD, "The second station did not leave the Earth");
         proof.put("strandedStation", LegacyContract.invoke(LegacyApis.STATION_ID, stranded));
