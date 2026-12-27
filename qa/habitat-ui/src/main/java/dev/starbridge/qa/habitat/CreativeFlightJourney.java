@@ -55,10 +55,10 @@ public final class CreativeFlightJourney {
     }
 
     private static final Map<String, Object> observations = new LinkedHashMap<>();
-    private static final List<String> flown = new ArrayList<>();
+    private static final List<String> flown = new ArrayList<>(), shots = new ArrayList<>();
     private static Step step = Step.STATION;
     /** {@code mark} is when this step last did something, 0 before that. */
-    private static int since, waitUntil, mark, site, shots, knownFor;
+    private static int since, waitUntil, mark, site, knownFor;
     private static boolean gcFlew, inventoryClosed, launchedByKey = true;
 
     private CreativeFlightJourney() {}
@@ -122,13 +122,11 @@ public final class CreativeFlightJourney {
                 } else if (refused(sc)) {
                     nextSite(sc);
                     mark = 0;
-                } else if (ticks - mark > 15 && active(sc, "orbit.starbridge.touchdown")) {
-                    shoot(mc, leg.target + "-site");
-                    next(Step.CONFIRM, ticks, 2);
-                }
+                } else if (ticks - mark > 15 && active(sc, "orbit.starbridge.touchdown")) next(Step.CONFIRM, ticks, 10);
             }
             case CONFIRM -> {
                 if (mark == 0) {
+                    shoot(mc, leg.target + "-site");
                     if (HabitatClient.click(sc, "orbit.starbridge.touchdown")) mark = ticks;
                 } else if (leg.arrived && sc == null) next(Step.ORBIT, ticks, 5);
                 else if (!leg.arrived && refused(sc)) { // Confirming scans the site again and may find a creature there.
@@ -142,7 +140,8 @@ public final class CreativeFlightJourney {
                 shoot(mc, leg.target + "-orbit");
                 next(Step.WALK, ticks, 2);
             }
-            case WALK -> { if (walk(mc, rocket(mc).position(), 3.2) && leg.aimed) next(Step.BOARD, ticks, 5); }
+            // The north-west corner of the pad, between the builder and the tower.
+            case WALK -> { if (walk(mc, rocket(mc).position().add(-2.2, 0, -2.2), .5) && leg.aimed) next(Step.BOARD, ticks, 5); }
             case BOARD -> {
                 if (!p.isPassenger()) {
                     aim(mc, rocket(mc).getBoundingBox().getCenter());
@@ -277,7 +276,8 @@ public final class CreativeFlightJourney {
     }
 
     private static void shoot(Minecraft mc, String name) {
-        HabitatClient.snap(mc, String.format(java.util.Locale.ROOT, "%02d-%s", ++shots, name));
+        if (!shots.contains(name)) shots.add(name);
+        HabitatClient.snap(mc, String.format(java.util.Locale.ROOT, "%02d-%s", shots.indexOf(name) + 1, name));
     }
 
     /** Looks at the seated pilot from behind; true once that view has been drawn for {@code wait} ticks. */
