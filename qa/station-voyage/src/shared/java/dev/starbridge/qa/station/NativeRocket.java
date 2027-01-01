@@ -73,6 +73,8 @@ public final class NativeRocket {
         call(original(entity), "addFuelAmount", call(original(entity), "getFuelCapacity"));
     }
 
+    static int fuel(Entity entity) throws ReflectiveOperationException { return (int) call(original(entity), "getFuelAmount"); }
+
     private static void insertChip(Object rocket, int station) throws ReflectiveOperationException {
         var loader = LegacyContract.retrofitGameLoader();
         Object item = loader.loadClass("zmaster587.advancedRocketry.api.AdvancedRocketryItems").getField("itemSpaceStationChip").get(null);
@@ -99,6 +101,12 @@ public final class NativeRocket {
         call(original(entity), "useNetworkData", rider, null, click, null);
     }
 
+    /** What the packet of a docking pad's button in the rocket's own window does; that window numbers the pads from 76. */
+    static void choosePad(Entity entity, ServerPlayer pilot, int pad) throws ReflectiveOperationException {
+        Object rider = Class.forName("retrofit.forge.world.LegacyPlayers").getMethod("mirror", Player.class, boolean.class).invoke(null, pilot, true);
+        call(original(entity), "useNetworkData", rider, null, (byte) (76 + pad), null);
+    }
+
     /** The seat is the third block up; the original puts its pilot a quarter of a block below the seat's floor. */
     public static void requireInSeat(Entity entity, ServerPlayer pilot) {
         require(Math.abs(pilot.getY() - entity.getY() - 1.75) < .05, "The pilot sits at " + pilot.position() + " in the rocket at " + entity.position());
@@ -113,6 +121,9 @@ public final class NativeRocket {
     public static boolean flying(Entity entity) throws ReflectiveOperationException {
         return (boolean) call(original(entity), "isInFlight") || (boolean) call(original(entity), "isInOrbit");
     }
+
+    /** What the rocket's own display says to its pilot. */
+    public static String display(Entity entity) throws ReflectiveOperationException { return String.valueOf(call(original(entity), "getTextOverlay")); }
 
     /** For the report when a flight stalls. */
     public static String describe(Entity entity) throws ReflectiveOperationException {
@@ -136,7 +147,7 @@ public final class NativeRocket {
         return computer;
     }
 
-    private static Object original(Entity entity) throws ReflectiveOperationException {
+    static Object original(Entity entity) throws ReflectiveOperationException {
         return call(call(entity, "core"), "legacy");
     }
 

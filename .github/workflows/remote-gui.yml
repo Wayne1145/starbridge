@@ -123,7 +123,7 @@ jobs:
         run: xvfb-run -a -s '-screen 0 1024x768x24 -nolisten tcp +extension GLX' python -B qa/remote-ui/smoke.py machine-recipes --root "$RUNNER_TEMP/starbridge" --fixture "$QA_FIXTURE" --evidence "$RUNNER_TEMP/starbridge-evidence"
       - name: Fly the space station to the Moon and Mars and ride its rocket at both
         if: ${{ inputs.creative_flight_only }}
-        timeout-minutes: 30
+        timeout-minutes: 43
         run: xvfb-run -a -s '-screen 0 1024x768x24 -nolisten tcp +extension GLX' python -B qa/remote-ui/smoke.py creative-flight --root "$RUNNER_TEMP/starbridge" --fixture "$QA_FIXTURE" --evidence "$RUNNER_TEMP/starbridge-evidence"
       - name: Save the menu evidence
         if: always()

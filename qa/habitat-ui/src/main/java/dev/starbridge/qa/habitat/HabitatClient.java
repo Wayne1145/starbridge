@@ -66,6 +66,7 @@ public final class HabitatClient {
             mc.createWorldOpenFlows().createFreshLevel("Habitat",settings,new WorldOptions(576618501L,true,false),WorldPresets::createNormalWorldDimensions);
             return;
         }
+        if(mc.player==null && Files.isRegularFile(CreativeFlightJourney.MARKER)) CreativeFlightJourney.reopening(mc);
         if(mc.player==null || mc.level==null || ticks-last<8)return;
         if (Files.isRegularFile(CreativeFlightJourney.MARKER)) { CreativeFlightJourney.client(mc, ticks); return; }
         if (Files.isRegularFile(OriginalInventoryCheck.MARKER)) { OriginalInventoryCheck.tick(mc); return; }

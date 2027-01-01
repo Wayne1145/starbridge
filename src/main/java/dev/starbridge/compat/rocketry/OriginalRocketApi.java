@@ -54,9 +54,13 @@ final class OriginalRocketApi {
 
     static Object rocket(Entity hosted) throws ReflectiveOperationException {
         if (!CARRIER.equals(ForgeRegistries.ENTITY_TYPES.getKey(hosted.getType()))) return null;
-        Object core = call(hosted, "core");
-        Object original = call(core, "legacy");
+        Object original = original(hosted);
         return original != null && original.getClass().getName().equals(ROCKET) ? original : null;
+    }
+
+    /** The 1.7.10 entity behind one that Retrofit hosts, or null for any other entity. */
+    static Object original(Entity hosted) throws ReflectiveOperationException {
+        return hosted.getClass().getName().startsWith("retrofit.") ? call(call(hosted, "core"), "legacy") : null;
     }
 
     static Object call(Object owner, String name) throws ReflectiveOperationException {

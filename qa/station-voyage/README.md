@@ -24,12 +24,19 @@ python qa/station-voyage/run.py --server <服务器目录> --run <新的空目�
 
 Valkyrien Skies 给每个维度各建一个物理世界，全套原包约有 90 个维度，内存不够时物理引擎会让 JVM 直接崩溃（日志里有 `KrunchJni64.dll`），这不是航程失败。空间站航程不使用它，内存紧张时可以从 `mods/` 里拿掉，但这样就没有测到与它共存的情况。
 
+另有两种单独的测试，参数相同，各自启动一次服务器：
+
+- 加 `--crew`：两名会受伤的生存玩家穿着安装说明里的装备，各带一枚火箭同乘一座空间站，飞月球和火星。途中有人离线重进，有人留在月面，有人在降落途中退出。本机约 12 分钟。
+- 加 `--seats`：坐在每种 Galacticraft、ExtraPlanets、GalaxySpace 载具里退出再进来，核对座位、燃料和货物。约 3 分钟。
+
+装了 ExtraPlanets 和 GalaxySpace 时，先按[安装说明](../../docs/install-original.md)改好两项共存设置，否则 Retrofit 会跳过 GalaxySpace。
+
 结果写在 `<新的空目录>/station-voyage-fly.json` 和 `station-voyage-reopen.json`，`result` 应为 `PASS`。
 
 ## 没有覆盖
 
 - 图形客户端：星图、入轨仪、舰桥按钮的画面和点击。这些由托管的 [`creative-flight`](../remote-ui/README.md) 场景核对，它共用本目录 `src/shared/java` 里搭空间站和驾驶火箭的代码。
-- 真人玩家。驾驶员是服务器里的模拟玩家，不受伤害，没有测月面和火星上的供氧。
+- 真人玩家。驾驶员是服务器里的模拟玩家。只有 `--crew` 的两名玩家会受伤。
 - 用火箭把空间站发射上天。测试从空间站到达轨道、开始展开的那一步接手。
 - 导航校准和站上发电。测试直接设为 2 级导航并充满能量。
 - 轨道随机事件，测试中关闭。

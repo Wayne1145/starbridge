@@ -14,6 +14,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /** A new Advanced Rocketry station around the Earth: an iron deck with a helm, a chest and room for a launch pad. */
@@ -61,6 +63,17 @@ public record TestStation(int id, BlockPos helm, BlockPos pad, UUID ship) {
         var blocks = LegacyContract.retrofitGameLoader().loadClass("zmaster587.advancedRocketry.util.StorageChunk").getConstructor().newInstance();
         NativeRocket.call(station, "onModuleUnpack", blocks);
         NativeRocket.call(LegacyContract.invoke(LegacyApis.SPACE_MANAGER, null), "moveStationToBody", station, 0);
+    }
+
+    /** The original docking pads this station knows, and whether a returning rocket may choose them. */
+    public List<String> dockingPads() throws ReflectiveOperationException {
+        var pads = new ArrayList<String>();
+        for (Object pad : (List<?>) NativeRocket.call(StationLink.stationAt(helm).orElseThrow().handle(), "getLandingPads")) {
+            Object at = NativeRocket.call(pad, "getPos");
+            pads.add(at.getClass().getField("x").getInt(at) + ", " + at.getClass().getField("z").getInt(at)
+                    + " occupied " + NativeRocket.call(pad, "getOccupied") + " automatic " + NativeRocket.call(pad, "getAllowedForAutoLand"));
+        }
+        return pads;
     }
 
     /** A generator beside the helm does this in play. */

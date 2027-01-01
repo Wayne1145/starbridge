@@ -32,6 +32,8 @@ def main():
     parser.add_argument('--dock', type=Path, default=ROOT / 'build/libs/starbridge-dock-1.7.10-0.3.0-dev.jar')
     parser.add_argument('--heap', default='2g')
     parser.add_argument('--limit', type=int, default=900, help='seconds per server start')
+    parser.add_argument('--crew', action='store_true', help='fly the survival crew instead')
+    parser.add_argument('--seats', action='store_true', help='only leave and rejoin the game in every Galacticraft vehicle')
     options = parser.parse_args()
     if options.run.exists():
         raise SystemExit(f'{options.run} already exists')
@@ -46,8 +48,8 @@ def main():
     settings = options.run / 'server.properties'
     text = re.sub(r'(?m)^server-ip=.*$', 'server-ip=127.0.0.1', settings.read_text(encoding='utf-8'))
     settings.write_text(text, encoding='utf-8')
-    start(options.run, options.java, options.heap, 'fly', options.limit)
-    start(options.run, options.java, options.heap, 'reopen', options.limit)
+    for mode in ('crew',) if options.crew else ('seats',) if options.seats else ('fly', 'reopen'):
+        start(options.run, options.java, options.heap, mode, options.limit)
 
 
 if __name__ == '__main__':

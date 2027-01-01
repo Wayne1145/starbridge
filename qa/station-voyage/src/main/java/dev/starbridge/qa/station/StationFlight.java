@@ -46,10 +46,10 @@ final class StationFlight {
     private static final UUID CAPTAIN = UUID.fromString("6f1d9a52-2f0b-4d0e-9a39-0b7c1b8e7d11");
     private static final int STEP_LIMIT = 4_000;
     /** Chart positions tried in turn; terrain decides which of them is clear. */
-    private static final int[][] SITES = {{40, 40}, {120, -80}, {-160, 60}, {200, 200}, {-240, -200}, {0, 300}, {320, 0}, {-60, -340}};
+    static final int[][] SITES = {{40, 40}, {120, -80}, {-160, 60}, {200, 200}, {-240, -200}, {0, 300}, {320, 0}, {-60, -340}};
 
     /** A pilot with no client process or socket. */
-    private static final class NoClient extends Connection {
+    static final class NoClient extends Connection {
         NoClient() { super(PacketFlow.SERVERBOUND); }
         @Override public SocketAddress getRemoteAddress() { return null; }
         @Override public boolean isMemoryConnection() { return true; }
@@ -224,7 +224,7 @@ final class StationFlight {
 
     private void survey(MinecraftServer server, int age) throws Exception {
         if (age % 12 != 0) return;
-        var job = surveyJob();
+        var job = surveyJob(station.ship());
         var at = SITES[site];
         if (job != null && (int) field(job, "x") == at[0] && (int) field(job, "z") == at[1]) {
             if ((boolean) field(job, "lastClear")) {
@@ -252,7 +252,7 @@ final class StationFlight {
 
     /** Confirming scans the site again and may find a creature or a rocket there; the pilot then picks another one. */
     private boolean refusedOnConfirm() throws Exception {
-        var job = surveyJob();
+        var job = surveyJob(station.ship());
         require(job != null, "The landing was dropped without an answer: " + status());
         if (!(boolean) field(job, "finished") || (boolean) field(job, "lastClear")) return false;
         nextSite("confirming " + field(job, "result"));
@@ -355,19 +355,21 @@ final class StationFlight {
     }
 
     /** Sends what the helm screen sends, through the same server handler. */
-    private void send(OrbitWire.Action action) throws ReflectiveOperationException {
+    private void send(OrbitWire.Action action) throws ReflectiveOperationException { send(pilot, station.ship(), action, SITES[site]); }
+
+    static void send(ServerPlayer pilot, UUID ship, OrbitWire.Action action, int[] at) throws ReflectiveOperationException {
         var control = OrbitModule.class.getDeclaredMethod("control", ServerPlayer.class, OrbitWire.Control.class);
         control.setAccessible(true);
-        control.invoke(null, pilot, new OrbitWire.Control(station.ship(), action, 0, 0, 0, SITES[site][0], SITES[site][1]));
+        control.invoke(null, pilot, new OrbitWire.Control(ship, action, 0, 0, 0, at[0], at[1]));
     }
 
-    private Object surveyJob() throws ReflectiveOperationException {
+    static Object surveyJob(UUID ship) throws ReflectiveOperationException {
         var jobs = Class.forName("dev.starbridge.orbit.LandingControl").getDeclaredField("jobs");
         jobs.setAccessible(true);
-        return ((Map<?, ?>) jobs.get(null)).get(station.ship());
+        return ((Map<?, ?>) jobs.get(null)).get(ship);
     }
 
-    private static Object field(Object owner, String name) throws ReflectiveOperationException {
+    static Object field(Object owner, String name) throws ReflectiveOperationException {
         var field = owner.getClass().getDeclaredField(name);
         field.setAccessible(true);
         return field.get(owner);
