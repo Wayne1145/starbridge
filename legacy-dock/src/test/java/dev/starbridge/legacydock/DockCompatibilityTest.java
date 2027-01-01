@@ -68,6 +68,7 @@ public final class DockCompatibilityTest {
             checkOriginalClass(ar,"zmaster587.advancedRocketry.client.render.planet.RenderPlanetarySky");
             checkOriginalClass(ar,"zmaster587.advancedRocketry.client.render.RendererRocket");
         }
+        for(String jupiter:new String[]{"Jupiter","JupiterEP"}) require(DockBridge.look(jupiter).equals("GASGIANTBROWN"),jupiter+" looks like "+DockBridge.look(jupiter));
         require(DockBridge.sameSystem(new Moons(),-29,-29),"a world left its own system");
         require(DockBridge.sameSystem(new Moons(),-28,0)&&!DockBridge.sameSystem(new Moons(),-29,0),"original answer lost");
         ByteBuf wire=Unpooled.buffer();int[] values={1,16,64,100,127,128,200,255,256,300};

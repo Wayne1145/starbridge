@@ -72,7 +72,7 @@ public final class DockBridge {
     }
     /** The closest of Advanced Rocketry's own planet pictures. Most other worlds are bare rock, like the Moon. */
     static String look(String body) {
-        switch(body.toLowerCase(Locale.ROOT)) {
+        switch(body.toLowerCase(Locale.ROOT).replaceFirst("ep$","")) { // ExtraPlanets calls its second Jupiter JupiterEP.
             case "mars": return "MARSLIKE";
             case "venus": case "io": return "VENUSIAN";
             case "jupiter": case "saturn": return "GASGIANTBROWN";
