@@ -2,7 +2,7 @@
 
 ## 2027-01-01 · Two survival players, a reopened save, and leaving the game in a seat
 
-**Graphical client.** Hosted run [`53086486883`](https://github.com/Wayne1145/starbridge/actions/runs/53086486883) (`1a773a8`) passed the `creative-flight` journey, which now does more after Mars:
+**Graphical client.** Hosted run [`53096384117`](https://github.com/Wayne1145/starbridge/actions/runs/53096384117) (`e51f406`) passed the `creative-flight` journey; the build of the same commit is [`53096380431`](https://github.com/Wayne1145/starbridge/actions/runs/53096380431). After Mars the journey now does more:
 
 - It looks down from the station at each of the 41 worlds on the star chart. Every picture was looked at, and every rocket display named the right world. ExtraPlanets' Ceres shows the raw key `planet.CeresEp`, because that mod's language file spells it `CeresEP`.
 - It closes the single-player save while the station orbits Mars and opens it again. The station was still there with its landing site.
@@ -17,9 +17,9 @@ Run `53083859264` had shown six second ExtraPlanets worlds (Jupiter, Venus, Io, 
 - **The captain leaves during a voyage.** The voyage pauses and can be resumed at the helm.
 - **A player left on the Moon** while the station went to Mars rode their rocket straight back to the station.
 
-The single-pilot voyage and the restart check were repeated as well. Earlier local runs on this page had no GalaxySpace: the test server still had ExtraPlanets' default settings, with which Retrofit skips GalaxySpace. The repeat ran with the two settings from the install guide and passed.
+The single-pilot voyage and the restart check were repeated with the same code. Earlier local runs on this page had no GalaxySpace: the test server still had ExtraPlanets' default settings, with which Retrofit skips GalaxySpace. The repeat ran with the two settings from the install guide and passed.
 
-The 10.7 second pause of run `53077615608` did not come back in three later runs; the longest pause was 1.5 seconds. Its cause is unknown.
+The 10.7 second pause of run `53077615608` did not come back in four later runs; the longest pause was 1.5 seconds. Its cause is unknown.
 
 Not covered: real players with mouse and keyboard, several graphical clients, earning the suit, station and rocket in survival, choosing a docking pad by clicking in the rocket's window (the test sends the choice directly), and everything listed as not covered below.
 
