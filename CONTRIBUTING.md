@@ -18,9 +18,21 @@ Windows 可使用 `scripts/dev.ps1 -Task build -JavaHome <JDK17目录>`。脚本
 
 基本构建不需要下载运行时的 VS／Kotlin 模组。在具有独立输入设备的测试机验证飞船时，先运行 `scripts/install-runtime.ps1`，再使用 `scripts/dev.ps1 -Task client -Ships -Computer`。联网依赖首次下载完成前不要使用 `-Offline`。
 
+测试代码分三处：
+
+| 目录 | 内容 | 是否进发行包 |
+| --- | --- | --- |
+| `src/test` | 单元测试 | 否 |
+| `src/fixtures` | 游戏内测试（GameTest）、基准船坞、船坞和联机夹具 | 否 |
+| `qa/` | 独立的测试附属和驱动脚本 | 否 |
+
+`./gradlew runGameTestServer` 和 `runServer`、`runClient` 会自动带上 `src/fixtures`。独立服务器上的 QA 如果要用其中的夹具，运行 `./gradlew reobfQaJar`，用 `build/qa/fixtures/` 里的同名 JAR 替换发行包，两者不能同时安装。`build` 会检查发行包里没有夹具。
+
+改动空间站航行、入轨、降落点或火箭芯片后，重跑[空间站航程测试](qa/station-voyage/README.md)。它使用发行包，不需要图形界面。
+
 CI 执行 Java 单元测试、构建和 Python 桥接测试，并保留报告和开发 JAR。CI **不验证**原生物理、客户端界面、巨舰性能或多人容量。真实游戏测试的命令和边界见 [测试报告](docs/test-report.md)、[兼容性记录](docs/compatibility.md)及[基准说明](docs/benchmark.md)。
 
-## 复现两名船员往返 UnBound 月球
+## 复现两名船员往返 UnBound 月球（0.2 旧玩法）
 
 此项图形验收在具有独立输入环境的测试机上执行。在同一台测试机和同一网络命名空间中，使用 JDK 17 运行一台独立服务器与两个有图形渲染能力的客户端。为避免三个长时间运行的 Gradle 任务争用同一项目目录，原仓库运行服务端，另外两个工作树分别运行船长和工程师。三个工作树使用同一提交。以下命令的 `./gradlew` 在 Windows PowerShell 中写作 `.\gradlew.bat`。
 

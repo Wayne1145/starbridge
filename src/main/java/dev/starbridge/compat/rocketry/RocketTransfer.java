@@ -23,6 +23,7 @@ import java.util.*;
 
 /**
  * Server-thread journal for the original machine, its one native rocket and its one physical cabin.
+ * Only finishes launches saved before rockets stayed native. Removed in 0.4.0.
  */
 final class RocketTransfer extends SavedData {
     enum Stage {

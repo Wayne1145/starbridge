@@ -1,8 +1,8 @@
 # 从玩家操作找到服务端实现
 
-以下源码路径按仓库根目录的 `src/main/java/dev/starbridge/` 展开。设计和玩法取舍见 mem:start-here，测试场景和规模见 mem:verification。
+以下源码路径按仓库根目录的 `src/main/java/dev/starbridge/` 展开。标了〔夹具〕的类在 `src/fixtures/java/dev/starbridge/`，不进发行包。设计和玩法取舍见 mem:start-here，测试场景和规模见 mem:verification。
 
-**空间站航行（2026-12 起的主流程）。** 玩家对空间站上的舰桥右键，`voyage/VoyageNetwork.open` 先调用 `station/StationLink.bind`，从舰桥出发按相连方块测出空间站范围并登记为舱段。`voyage/Voyages.origin` 以空间站环绕的星球为出发地，`availability` 对不在空间站上的舰桥返回 `STATION`。起航后由 `orbit/OrbitModule` 照常模拟轨道飞行；入轨仪的勘测用 `OrbitModule.landingFootprint`（空间站时是一枚火箭的占地）。确认后 `OrbitModule.finishLanding` 交给 `station/StationVoyage.arrive`：扣航费、`StationLink.moveTo` 调用高级火箭的 `moveStationToBody`、`compat/rocketry/RocketRouting.remember` 记下降落点。`RocketRouting` 每秒把降落点写进停在站上、插着本站芯片的火箭的芯片。`compat/rocketry/NativeWarp` 按游戏规则 `starbridgeNativeWarp` 拦截原版跃迁监视器。`compat/rocketry/StationProbe` 是管理员诊断命令。新登记的旧版接口都在 `compat/legacy/LegacyApis` 的 Advanced Rocketry 段。下文的舱段跨维度流程只用来走完旧存档里进行中的航程。
+**空间站航行（2026-12 起的主流程）。** 玩家对空间站上的舰桥右键，`voyage/VoyageNetwork.open` 先调用 `station/StationLink.bind`，从舰桥出发按相连方块测出空间站范围并登记为舱段。`voyage/Voyages.origin` 以空间站环绕的星球为出发地，`availability` 对不在空间站上的舰桥返回 `STATION`。起航后由 `orbit/OrbitModule` 照常模拟轨道飞行；入轨仪的勘测用 `OrbitModule.landingFootprint`（空间站时是一枚火箭的占地）。确认后 `OrbitModule.finishLanding` 交给 `station/StationVoyage.arrive`：扣航费、`StationLink.moveTo` 经 `enterOrbit` 调用高级火箭的 `moveStationToBody`，并为它不认识的星球补写环绕编号、`compat/rocketry/RocketRouting.remember` 记下降落点。`RocketRouting` 每秒把降落点写进停在站上、插着本站芯片的火箭的芯片。`compat/rocketry/NativeWarp` 按游戏规则 `starbridgeNativeWarp` 拦截原版跃迁监视器。`compat/rocketry/StationProbe` 是管理员诊断命令。`legacy-dock` 的 `DockTransformer.openLaunches` 改写原版 `EntityRocket.launch` 的两处检查，让载人火箭能往返这些星球；`keepOrbits` 去掉原版读档时的星球检查，由 `StationLink.recallStranded` 在启动完成后补做，只把星球已不存在的空间站移回地球。`compat/rocketry/RocketRiders` 在火箭换维度后让玩家坐回座位，`DepartedRockets` 清掉留在出发世界里的死火箭。`mixin/OriginalGroundTickerMixin` 让没有方块实体的原星球地面不再每刻更新。新登记的旧版接口都在 `compat/legacy/LegacyApis` 的 Advanced Rocketry 段。整条流程由 `qa/station-voyage` 在专用服务器上验证。下文的舱段跨维度流程只用来走完旧存档里进行中的航程。
 
 `compat/rocketry/OriginalFuelBucket.java` 为 Retrofit 的原地面燃料源补空桶取液，并把原高级火箭桶加入星航创造栏。流体输出口仍走原机器的上格装桶、下格取件。纯专服复现入口见 `qa/native-fuel` 的 `FuelBucketProbe`。
 
@@ -20,21 +20,21 @@
 
 `compat/unbound/UnboundCompat.java` 接入观测与个人登陆记录。原生首次登月另有玩家科技前置，测试场景预置科技只用于验收。`voyage/CabinPressure.java` 管密封、氧气和失压，`compat/unbound/CabinAirBridge.java` 将气体效果提供给 UnBound。`campaign/CampaignModule.java` 管星图和抵达事件，`campaign/SampleTube.java` 负责采集，`campaign/CampaignSites.java` 放置行动目标。`campaign/CampaignData.java` 持久化远征进度，`campaign/RelayTerminal.java` 交付物资与发放委托奖励。救援舱绑定委托编号。
 
-`testing/DedicatedVoyageSmoke.java` 配合 `testing/VoyageCrewClient.java` 验证两个真实客户端的整船往返。`testing/DedicatedFlightSmoke.java` 验证实际受力与航点。`compat/unbound/UnboundGameTests.java` 和 `campaign/CampaignGameTests.java` 运行游戏内行为检查。
+〔夹具〕`testing/Fixtures.java` 是所有夹具的登记入口。`testing/DedicatedVoyageSmoke.java` 配合 `testing/VoyageCrewClient.java` 验证两个真实客户端的整船往返。`testing/DedicatedFlightSmoke.java` 验证实际受力与航点。`compat/unbound/UnboundGameTests.java` 和 `campaign/CampaignGameTests.java` 运行游戏内行为检查。
 
 原包船坞入口在 `compat/rocketry/OriginalRocketApi.java`。它识别原机与原火箭，按原机按钮调用扫描或组装。`orbit/OrbitModule.java` 提供 `bindCabin` 与 `cabinBounds`。这些接口的存在不能证明已经走通造船流程。接手先看 docs/shipyard-verification.json 的实机阻塞，以及 mem:start-here 的无命令界面验收。
 
 太空驾驶时，`client/orbit/OrbitScreen.java` 显示真实方块船体、可改绑的手动与巡航操控、速度和着陆仪，`client/orbit/HullMesh.java` 缓存船体模型。`orbit/OrbitWire.java` 传输操控和驾驶数据，`orbit/OrbitModule.java` 判定控制权、船员位置、受保护能源与进入大气的条件。`orbit/OrbitLedger.java` 持久化位置、速度和固定船舱。实测链接见 mem:verification。
 
-起飞后舱段先停在出发维度的建造上限（`transit/SurfaceDeparture`、`compat/rocketry/RocketTransfer`），`orbit/OrbitSpace.java` 在约 70 刻后把舱段、机器数据、舱内实体和船员搬进高级火箭太空维度 `retrofit:legacy_dim_-2`，`orbit/OrbitBerths.java` 按出发星球分区计算停泊坐标。着陆仍由 `CabinApproach` 在舱段所在维度（即太空）组装 VS 船。系统属性 `starbridge.orbitDimension` 可改维度或设为 `none`。
+**旧流程（只走完旧存档里的航程，`0.4.0` 删除）。** 起飞后舱段先停在出发维度的建造上限（`compat/rocketry/RocketTransfer`；`transit/SurfaceDeparture` 只剩恢复船员座位的部分），`orbit/OrbitSpace.java` 在约 70 刻后把舱段、机器数据、舱内实体和船员搬进高级火箭太空维度 `retrofit:legacy_dim_-2`，`orbit/OrbitBerths.java` 按出发星球分区计算停泊坐标。着陆仍由 `CabinApproach` 在舱段所在维度（即太空）组装 VS 船。系统属性 `starbridge.orbitDimension` 可改维度或设为 `none`。
 
-`OriginalShipyard` 绑定原机交互与舱区。`ShipyardWire` 校验界面操作与距离。`RocketTransfer` 在原机实际打包前封存当时的货物，在原生发射后对照原火箭存储，展开唯一固定舱。`ShipyardHull` 保存机器和连接方块状态。`client/shipyard/ShipyardScreen.java` 展示可切层旋转的船坞界面。`OriginalShipyardFixture` 是仅隔离存档开启的原包专服回归。
+`OriginalShipyard` 绑定原机交互与舱区。`ShipyardWire` 校验界面操作与距离。`RocketTransfer` 在原机实际打包前封存当时的货物，在原生发射后对照原火箭存储，展开唯一固定舱。`ShipyardHull` 保存机器和连接方块状态。`client/shipyard/ShipyardScreen.java` 展示可切层旋转的船坞界面。〔夹具〕`OriginalShipyardFixture` 是仅隔离存档开启的原包专服回归。
 
 首次使用航图终端时，`voyage/NavigationSlate.java` 请求打开 `client/FirstFlightScreen.java`。两页图解指向自己的舰桥和原发射台，使用键文字取自当前绑定。测试用种子补正单独位于 `qa/retrofit-lunar-seed`。
 
 `compat/galacticraft/OriginalClientDimensions.java` 在 Forge 远程客户端为宿主公布的原行星配对现有提供器，退出时清理本次登记。对应复现见 docs/original-runtime-verification.json 的 encounter。
 
-`compat/rocketry/CrewSeats.java` 将额外乘员绑定到各自安装的原座椅。`RocketTransfer` 先保存固定舱与乘员收据，再退出旧座椅并把乘员送达固定舱。`recoverable` 只从当前船主此前选中的原船档案恢复，`ShipyardWire` 在原机提供「返回船舱」。`client/shipyard/ShipyardClientFixture.java` 驱动两套真实游戏界面，对照 `OriginalShipyardFixture` 的服务端乘员与货物断言。
+`compat/rocketry/CrewSeats.java` 将额外乘员绑定到各自安装的原座椅。`RocketTransfer` 先保存固定舱与乘员收据，再退出旧座椅并把乘员送达固定舱。`recoverable` 只从当前船主此前选中的原船档案恢复，`ShipyardWire` 在原机提供「返回船舱」。〔夹具〕`client/shipyard/ShipyardClientFixture.java` 驱动两套真实游戏界面，对照 `OriginalShipyardFixture` 的服务端乘员与货物断言。
 
 正式包的旧地形种子兼容在 `compat/galacticraft/OriginalTerrainPolicy.java`、`OriginalTerrainSeeds.java` 与 `mixin/OriginalGeneratorSeedMixin.java`。`OriginalDeferredTileMixin.java` 保留跨区块时上游设置的首领方块实体。`tools/original_world_profile.py` 校验和安装双端独立下载的上游发行包。
 
@@ -42,7 +42,7 @@
 
 近地驾驶控制绑定见 `client/SurfaceControls.java` 和 `client/PilotScreen.java`。通风口用 `voyage/VentMenu.java` 的原版菜单同步气量、所在位置密封和补充动作，客户端为 `client/VentScreen.java`。`qa/habitat-ui` 从无作弊单人世界进入原版局域网模式。`transit/PassageStorage.java` 保存当前船体涉及的两端区块，在存储完成后提交航费。
 
-`compat/rocketry/CabinChunks.java` 预先加载固定舱泊位，只对原船体和新舱体实际覆盖的区块做入轨持久化。`LoadedShipyardFixture` 和 `qa/shipyard-load/run.py` 复现跨服启动的 100–300 格长原船及船尾设备检查。
+`compat/rocketry/CabinChunks.java` 预先加载固定舱泊位，只对原船体和新舱体实际覆盖的区块做入轨持久化。〔夹具〕`LoadedShipyardFixture` 和 `qa/shipyard-load/run.py` 复现跨服启动的 100–300 格长原船及船尾设备检查。
 
 `ShipyardScreen.suggestedPart` 将原机状态关联到示例中的甲板和高亮零件，原宿主世界里的实际生存摆放由普通方块交互处理。
 
@@ -73,8 +73,6 @@
 `survey/FieldNotes` 把船位和勘察点按维度存入当前终端。坐标由服务端取玩家脚下。`client/survey/SurfaceSketch` 分批读取客户端已收地表，`SurfaceSurveyScreen` 显示方位、距离、相对高度和深坑。QA 入口是 `qa/habitat-ui` 的 `FieldCheck`。
 
 `orbit/LandingControl` 将同刻确认分配给实际测绘任务，并为正交给 VS 的船短暂保留范围。`qa/concurrent-orbits` 的 `BerthPilot` 从舰桥和中文着陆仪点击，`ConcurrentBerths` 核对同刻泊位、收据与货物。`check_soak.py` 读取连续运行记录，`record_soak.py` 冻结原始窗口并在停服后核对两端安装与实际时长。
-
-月面长船的返航由 `transit/SurfaceLiftChunks` 分批加载超出船长视距的船体，和 `Voyages.depart` 一起在起飞前再次核实船长、目的地和费用。复现见 `qa/connected-fleet/native-hulls.md` 与 `audit_large.py`。
 
 `qa/concurrent-orbits` 的 `FirstVisit` 只读核对扩展世界所选区块首次访问，记录测绘回复、乘员切到目的地与交付的单调时钟时间。`audit_berths.py` 从停服后的区域文件读取原船库存与收据，`check_marker.ps1` 独立检验中文着陆仪大地图的实际截图。
 
@@ -117,7 +115,7 @@
 
 太空驾驶席上的「舰船雷达」使用 `OrbitWire.Contact` 的服务器船号、航速和船长，`client/orbit/TrafficBearing` 计算会合速度和方位，`TrafficScope` 处理点选与失联，`OrbitScreen` 保留原来的行星航线。
 
-非船主在航行中的舰桥右击会打开 `client/orbit/CrewFlightScreen`。由 `orbit/CrewWatch` 在普通船员仍在这艘船上时发送状态。`HelmIssuer` 标识下令的舰桥、CC 电脑或 MCP，随 `SurfaceLiftChunks` 的延迟起飞请求重新核验权限。
+非船主在航行中的舰桥右击会打开 `client/orbit/CrewFlightScreen`。由 `orbit/CrewWatch` 在普通船员仍在这艘船上时发送状态。`HelmIssuer` 标识下令的舰桥、CC 电脑或 MCP，起航时据此核验权限。
 
 长船确认走 `orbit/LandingControl.confirm` 和 `LandingSurvey.work`。专服的 `qa/home-berths/src/main/java/dev/starbridge/qa/home/WideApproachCheck.java` 从已审计原船存档通过正常服务端入口勘测、确认。`qa/home-berths/audit_wide_approach.py` 独立回放原区块、货舱和船长。
 
@@ -147,4 +145,4 @@
 
 原压板器的金矿采集指引在 `client/shipyard/FabricationScreen.java`。可直接点附魔台、讲台或铁砧查看配方。`qa/habitat-ui` 的 `MachineRecipeJourney` 从原金粉配方检查讲台的入口和返回。
 
-`client/FlightScreenKeys.java` 处理星航非容器界面的物品栏关闭键。创造模式三段原火箭复测入口在 `qa/habitat-ui` 的 `CreativeFlightJourney`，通过 `remote-gui.yml` 手动选择 `creative_flight_only`。
+`client/FlightScreenKeys.java` 处理星航非容器界面的物品栏关闭键。空间站玩法的图形客户端测试在 `qa/habitat-ui`：`CreativeFlightJourney` 是客户端的点击和按键，`StationCamp` 搭好空间站并在服务端核对结果，通过 `remote-gui.yml` 手动选择 `creative_flight_only` 运行。它与 `qa/station-voyage` 共用 `src/shared/java` 里的 `TestStation` 和 `NativeRocket`。

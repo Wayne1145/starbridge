@@ -22,7 +22,11 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import java.util.*;
 
-/** Sends the same VS ship through its native dimension portal and reconciles the crew against that ship. */
+/**
+ * Sends the same VS ship through its native dimension portal and reconciles the crew against that ship.
+ * The transfer only finishes cabin voyages saved before stations became the ships and is removed in 0.4.0;
+ * surface ships and stations keep using the deck and coordinate checks.
+ */
 public final class HullTransit {
     private static final VsShipBackend VS = new VsShipBackend();
     private static final TicketType<UUID> TICKET = TicketType.create("starbridge_voyage", UUID::compareTo, 100);

@@ -15,7 +15,7 @@ public final class OriginalWorldMixinPlugin implements IMixinConfigPlugin {
                     mod.getModId().equals("valkyrienskies") && mod.getVersion().toString().equals("2.4.11"));
         }
         if (!mixin.endsWith("OriginalChunkSeedMixin") && !mixin.endsWith("OriginalGeneratorSeedMixin")
-                && !mixin.endsWith("OriginalDeferredTileMixin") && !mixin.endsWith("OriginalMoonTickerMixin")) return true;
+                && !mixin.endsWith("OriginalDeferredTileMixin") && !mixin.endsWith("OriginalGroundTickerMixin")) return true;
         var mods = FMLLoader.getLoadingModList();
         if (mods == null) return false;
         if ((mixin.endsWith("OriginalChunkSeedMixin") || mixin.endsWith("OriginalGeneratorSeedMixin")) && mods.getModFileById("starbridgelunarseedprobe") != null) return false;

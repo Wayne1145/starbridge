@@ -15,6 +15,8 @@ The assembly service connects an explicit player-selected structure to Valkyrien
 
 ## Benchmark workflow
 
+The `benchmark` commands are test code. They need a development run or the JAR from `./gradlew reobfQaJar`; the released JAR does not have them.
+
 For an operator in `starbridge:shipyard`, `/starbridge_assemble benchmark` prepares a scan of the last completed benchmark owned by that player. It uses the generator's recorded origin, core and exact placed-position list. Missing generated blocks or new extra blocks inside its bounds cause rejection. It does not immediately move anything: read the report and run `confirm` separately.
 
 For the first physical assembly test use `/starbridge_benchmark create 100 0`. Existing benchmark furnaces intentionally run; their NBT changes during scanning and strict validation will reject that snapshot. Test moving machines after the first stable assembly or stop them before scanning.

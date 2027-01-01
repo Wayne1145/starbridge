@@ -26,7 +26,10 @@ import net.minecraftforge.event.TickEvent;
 
 import java.util.*;
 
-/** Converts the one live cabin into a parked VS ship on approach, then transfers the same hull through HullTransit. */
+/**
+ * Converts the one live cabin into a parked VS ship on approach, then transfers the same hull through HullTransit.
+ * Only finishes cabin voyages saved before stations became the ships. Removed in 0.4.0.
+ */
 public final class CabinApproach extends SavedData {
     private static final VsShipBackend VS = new VsShipBackend();
     private static final TagKey<Block> BLACKLIST = TagKey.create(Registries.BLOCK,new ResourceLocation("valkyrienskies","assemble_blacklist"));

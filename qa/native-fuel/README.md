@@ -5,7 +5,7 @@
 从仓库根运行以下命令。`--runtime` 指向已有完整上游依赖、含 `server` 与 `LunarTester` 目录的测试实例。`--label` 要使用新的名字。
 
 ```powershell
-.\gradlew.bat --offline -I qa/native-fuel/fixture.init.gradle reobfNativeFuelQaJar
+.\gradlew.bat --offline -I qa/native-fuel/fixture.init.gradle reobfNativeFuelQaJar reobfQaJar
 py -3 qa/native-fuel/run_windows.py --runtime run-native-fuel-factory2 --label workshop --bundle build/distributions/starbridge-0.3.0-dev.zip --java 'C:\Program Files\Java\jdk-17\bin\java.exe'
 ```
 

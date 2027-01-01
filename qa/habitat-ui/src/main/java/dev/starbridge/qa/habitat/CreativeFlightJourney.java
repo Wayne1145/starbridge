@@ -2,231 +2,241 @@ package dev.starbridge.qa.habitat;
 
 import com.google.gson.Gson;
 import com.mojang.blaze3d.platform.InputConstants;
-import dev.starbridge.block.ShipCoreBlockEntity;
-import dev.starbridge.orbit.OrbitModule;
-import dev.starbridge.server.CoreRegistry;
+import dev.starbridge.client.ChartScreen;
+import dev.starbridge.orbit.LandingMap;
+import dev.starbridge.orbit.OrbitWire;
+import dev.starbridge.station.StationLink;
+import dev.starbridge.voyage.VoyageNetwork;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
-/** A disposable creative flight. Assembler blocks are prepared before the client begins. */
-@Mod.EventBusSubscriber(modid = "starbridgehabitatqa")
+/**
+ * A creative pilot flies a space station to the Moon and to Mars, and at both rides the native rocket down and back.
+ * A Galacticraft rocket then flies from the Earth to the Moon. {@link StationCamp} furnishes the station.
+ */
 public final class CreativeFlightJourney {
     static final Path MARKER = Path.of("starbridge-creative-flight.fixture");
     private static final Path RESULT = Path.of("creative-flight-client.json");
-    private static final BlockPos ASSEMBLER = new BlockPos(19, 191, 17);
-    private static final BlockPos BRIDGE = new BlockPos(18, 192, 20);
-    private static final BlockPos GC_PAD = new BlockPos(39, 190, 19);
     private static final String MOON = "retrofit:legacy_dim_-28";
-    private static final String FUEL = "advancedrocketry:item.bucketrocketfuel";
     private static final String GC_ROCKET = "galacticraftcore:item.spaceship";
+    private static final ResourceLocation AR_ROCKET = ResourceLocation.parse("advancedrocketry:rocket");
+    private static final List<String> ROUTE = List.of("moon", "mars");
+    /** Chart positions tried in turn; terrain decides which of them is clear. */
+    private static final int[][] SITES = {{40, 40}, {120, -80}, {-160, 60}, {200, 200}, {-240, -200}, {0, 300}, {320, 0}, {-60, -340}};
+
+    private enum Step {
+        STATION, CHART, PICK, CRUISE, FLIGHT, LANDING, SITE, CONFIRM, ORBIT, WALK, BOARD, IGNITE, DOWN, UP, LEAVE,
+        GC_PAD, GC_TAKE, GC_PLACE, GC_BOARD, GC_IGNITE, GC_FLY, GC_SELECT, GC_LAND
+    }
+
     private static final Map<String, Object> observations = new LinkedHashMap<>();
-    private static volatile UUID bridgeId;
-    private static volatile boolean cabin, landed, gcPrepared;
-    private static int phase, waitUntil, phaseChanged, firstCabinFrame, firstLandedFrame;
-    private static boolean arFlew, gcFlew, inventoryClosed;
+    private static final List<String> flown = new ArrayList<>(), shots = new ArrayList<>();
+    private static Step step = Step.STATION;
+    /** {@code mark} is when this step last did something, 0 before that. */
+    private static int since, waitUntil, mark, site, knownFor;
+    private static boolean gcFlew, inventoryClosed;
 
     private CreativeFlightJourney() {}
 
-    @SubscribeEvent
-    public static void server(TickEvent.ServerTickEvent event) throws Exception {
-        if (event.phase != TickEvent.Phase.END || !Files.isRegularFile(MARKER)) return;
-        var server = event.getServer();
-        if (server.isDedicatedServer() || server.getPlayerList().getPlayers().isEmpty()) return;
-        var pilot = server.getPlayerList().getPlayers().get(0);
-        if (!pilot.isCreative()) throw new IllegalStateException("Expected creative mode");
-        var earth = server.overworld();
-        if (bridgeId == null) {
-            var setup = Class.forName("dev.starbridge.compat.rocketry.OriginalShipyardFixture")
-                    .getDeclaredMethod("setup", net.minecraft.server.level.ServerLevel.class, UUID.class);
-            setup.setAccessible(true);
-            setup.invoke(null, earth, pilot.getUUID());
-            var core = (ShipCoreBlockEntity) earth.getBlockEntity(BRIDGE);
-            bridgeId = core.id();
-            { var full = core.getCapability(ForgeCapabilities.ENERGY).resolve().orElseThrow(); while (full.receiveEnergy(200_000, false) > 0) { } } // Fill the core: drive prices scale with the hull.
-            for (int x = 16; x <= 22; x++) for (int z = 14; z <= 17; z++)
-                earth.setBlockAndUpdate(new BlockPos(x, 190, z), Blocks.IRON_BLOCK.defaultBlockState());
-            pilot.teleportTo(earth, 19.5, 191, 16.5, 0, 7);
-            return;
-        }
-        CoreRegistry.find(bridgeId).ifPresent(core -> {
-            if (core.originalRocket() == null) return;
-            if (pilot.serverLevel() == earth) cabin = OrbitModule.aboard(pilot, core);
-            else if (pilot.serverLevel().dimension().location().toString().equals(MOON)) {
-                landed = dev.starbridge.transit.HullTransit.isAboard(pilot, core)
-                        && !dev.starbridge.transit.HullTransit.inProgress(server, core.id());
-            }
-        });
-        if (landed && !gcPrepared && Files.isRegularFile(Path.of("begin-galacticraft"))) {
-            // The original rocket item expects the assembled center, with its own TileEntityLandingPad.
-            var pad = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("galacticraftcore:tile.landingpadfull")).orElseThrow();
-            for (int x = -2; x <= 2; x++) for (int z = -3; z <= 2; z++) {
-                var pos = GC_PAD.offset(x, 0, z);
-                earth.setBlockAndUpdate(pos.below(), Blocks.IRON_BLOCK.defaultBlockState());
-            }
-            earth.setBlockAndUpdate(GC_PAD, pad.defaultBlockState());
-            pilot.teleportTo(earth, 39.5, 190, 16.5, 0, 12);
-            gcPrepared = true;
-        }
-    }
-
     static void client(Minecraft mc, int ticks) throws Exception {
-        if (Files.isRegularFile(RESULT) || bridgeId == null || ticks < waitUntil) return;
+        if (StationCamp.registered && !StationCamp.clientKnows && ++knownFor == 20) StationCamp.clientKnows = true;
+        if (Files.isRegularFile(RESULT) || !StationCamp.ready || ticks < waitUntil) return;
         var p = mc.player;
         var sc = mc.screen;
-        if (phaseChanged == 0) phaseChanged = ticks;
-        if (ticks - phaseChanged > 2100) throw new IllegalStateException("Flight stalled in phase " + phase + ": " + sc);
-        switch (phase) {
-            case 0 -> {
-                if (take(mc, FUEL, 0, 0)) next(ticks, 5);
+        var leg = StationCamp.leg;
+        if (since == 0) since = ticks;
+        int age = ticks - since;
+        // A rocket hovers in orbit for 25 seconds and then takes over a minute to come down.
+        int limit = step == Step.DOWN || step == Step.UP ? 6000 : 2100;
+        if (age == limit - 60) HabitatClient.snap(mc, "stalled");
+        if (age > limit) {
+            report(mc, sc);
+            throw new IllegalStateException("Flight stalled in " + step + (leg == null ? "" : " toward " + leg.target) + ": " + sc);
+        }
+        if (ticks % 60 == 0) report(mc, sc);
+        switch (step) {
+            case STATION -> {
+                if (sc != null || !StationLink.inSpace(mc.level)) return;
+                aim(mc, Vec3.atCenterOf(StationCamp.station.pad().offset(1, 2, 1)));
+                if (age < 100) return;
+                shoot(mc, "station");
+                StationCamp.leg = new StationCamp.Leg(ROUTE.get(0));
+                next(Step.CHART, ticks, 5);
             }
-            case 1 -> {
-                if (take(mc, "libvulpes:tile.creativepowerbattery", 0, 2)) next(ticks, 5);
-            }
-            case 2 -> {
-                if (take(mc, "advancedrocketry:rocketmotor", 0, 3)) next(ticks, 5);
-            }
-            case 3 -> {
-                if (sc == null) use(mc, ASSEMBLER);
-                else if (sc.getClass().getSimpleName().equals("ShipyardScreen")) {
-                    var mapping = mc.options.keyInventory;
-                    var old = mapping.getKey();
-                    int key = GLFW.GLFW_KEY_I;
-                    mapping.setKey(InputConstants.Type.KEYSYM.getOrCreate(key));
-                    var pressed = new net.minecraftforge.client.event.ScreenEvent.KeyPressed.Pre(sc, key, 0, 0);
-                    net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(pressed);
-                    mapping.setKey(old);
-                    if (mc.screen != null || !pressed.isCanceled()) throw new IllegalStateException("Rebound inventory key did not close the dock");
-                    inventoryClosed = true;
-                    next(ticks, 5);
+            case CHART -> {
+                if (sc instanceof ChartScreen) {
+                    if (!inventoryClosed) closeWithInventoryKey(mc, sc);
+                    else next(Step.PICK, ticks, 10);
+                } else if (sc == null) {
+                    aim(mc, Vec3.atCenterOf(StationCamp.station.helm()));
+                    if (age % 20 == 10) KeyMapping.click(mc.options.keyUse.getKey());
                 }
             }
-            case 4 -> {
-                if (sc == null) use(mc, ASSEMBLER);
-                else if (HabitatClient.click(sc, "shipyard.starbridge.scan")) next(ticks, 10);
-            }
-            case 5 -> { if (sc != null && HabitatClient.click(sc, "shipyard.starbridge.assemble")) next(ticks, 10); }
-            case 6 -> {
-                p.getInventory().selected = 0;
-                if (sc != null && HabitatClient.click(sc, "shipyard.starbridge.refuel")) next(ticks, 15);
-            }
-            case 7 -> {
-                if (p.getInventory().selected != 1) {
-                    p.getInventory().selected = 1;
-                    return;
-                }
-                if (sc != null && HabitatClient.click(sc, "shipyard.starbridge.board")) next(ticks, 15);
-            }
-            case 8 -> { if (sc != null && HabitatClient.click(sc, "shipyard.starbridge.launch")) next(ticks, 6); }
-            case 9 -> {
-                if (p.isPassenger() && p.getY() > 193) arFlew = true;
-                if (cabin && p.getX() < -23000 && sc instanceof dev.starbridge.client.ChartScreen) {
-                    if (!arFlew) throw new IllegalStateException("Native ascent was not observed");
-                    if (firstCabinFrame == 0) firstCabinFrame = ticks;
-                    if (ticks - firstCabinFrame < 10) return;
-                    HabitatClient.snap(mc, "01-ar-fixed-cabin");
-                    observations.put("arAscentAndCabin", true);
-                    next(ticks, 20);
+            case PICK -> {
+                if (mark == 0) {
+                    if (HabitatClient.click(sc, "route.starbridge." + leg.target)) mark = ticks;
+                } else if (ticks - mark > 15 && active(sc, "nav.starbridge.cruise")) {
+                    shoot(mc, leg.target + "-chart");
+                    next(Step.CRUISE, ticks, 2);
                 }
             }
-            case 10 -> {
-                if (sc != null && HabitatClient.click(sc, "route.starbridge.moon")
-                        && HabitatClient.click(sc, "nav.starbridge.cruise")) next(ticks, 175);
+            case CRUISE -> { if (HabitatClient.click(sc, "nav.starbridge.cruise")) next(Step.FLIGHT, ticks, 5); }
+            case FLIGHT -> {
+                if (!leg.approach) return;
+                if (mark == 0) mark = ticks;
+                if (ticks - mark < 20) return;
+                shoot(mc, leg.target + "-approach");
+                site = 0;
+                next(Step.LANDING, ticks, 2);
             }
-            case 11 -> { if (sc != null && HabitatClient.click(sc, "orbit.starbridge.landing")) next(ticks, 30); }
-            case 12 -> { if (sc != null && HabitatClient.click(sc, "orbit.starbridge.touchdown")) next(ticks, 8); }
-            case 13 -> {
-                if (landed && sc == null && mc.level.dimension().location().toString().equals(MOON)) {
-                    if (firstLandedFrame == 0) {
-                        firstLandedFrame = ticks;
-                        mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
-                        p.setYRot(135);
-                        p.setXRot(15);
-                        return;
+            case LANDING -> { if (HabitatClient.click(sc, "orbit.starbridge.landing")) next(Step.SITE, ticks, 10); }
+            case SITE -> {
+                if (mark == 0) {
+                    pickSite(sc, leg);
+                    mark = ticks;
+                } else if (refused(sc)) {
+                    nextSite(sc);
+                    mark = 0;
+                } else if (ticks - mark > 15 && active(sc, "orbit.starbridge.touchdown")) next(Step.CONFIRM, ticks, 10);
+            }
+            case CONFIRM -> {
+                if (mark == 0) {
+                    shoot(mc, leg.target + "-site");
+                    if (HabitatClient.click(sc, "orbit.starbridge.touchdown")) mark = ticks;
+                } else if (leg.arrived && sc == null) next(Step.ORBIT, ticks, 5);
+                else if (!leg.arrived && refused(sc)) { // Confirming scans the site again and may find a creature there.
+                    nextSite(sc);
+                    next(Step.SITE, ticks, 2);
+                }
+            }
+            case ORBIT -> {
+                aim(mc, rocket(mc).getBoundingBox().getCenter());
+                if (age < 20) return;
+                shoot(mc, leg.target + "-orbit");
+                next(Step.WALK, ticks, 2);
+            }
+            // The north-west corner of the pad, between the builder and the tower.
+            case WALK -> { if (walk(mc, rocket(mc).position().add(-2.2, 0, -2.2), .5) && leg.aimed) next(Step.BOARD, ticks, 5); }
+            case BOARD -> {
+                if (!p.isPassenger()) {
+                    aim(mc, rocket(mc).getBoundingBox().getCenter());
+                    if (age % 40 == 10 && mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == rocket(mc)) {
+                        HabitatClient.log("Right-clicked the rocket");
+                        KeyMapping.click(mc.options.keyUse.getKey());
                     }
-                    if (ticks - firstLandedFrame < 13) return;
-                    HabitatClient.snap(mc, "02-ar-ship-moon");
-                    mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
-                    observations.put("arShipLandedOn", MOON);
-                    next(ticks, 20);
+                } else if (settled(mc, ticks, 20)) {
+                    HabitatClient.log("Boarded the rocket bound for " + leg.target);
+                    shoot(mc, leg.target + "-boarded");
+                    next(Step.IGNITE, ticks, 5);
                 }
             }
-            case 14 -> {
-                Files.writeString(Path.of("begin-galacticraft"), "Moon ship stage completed");
-                if (gcPrepared && mc.level.dimension() == Level.OVERWORLD) next(ticks, 40);
+            case IGNITE -> {
+                if (age == 5) jumpKey(mc, true);
+                if (age == 10) jumpKey(mc, false);
+                if (leg.flying) {
+                    jumpKey(mc, false);
+                    HabitatClient.log("The rocket left " + (leg.landed.isEmpty() ? "the station for " : "") + leg.target);
+                    next(leg.landed.isEmpty() ? Step.DOWN : Step.UP, ticks, 5);
+                } else if (age == 100) {
+                    throw new IllegalStateException("The jump key did not launch the rocket");
+                }
             }
-            case 15 -> { if (take(mc, GC_ROCKET, 4, 4)) next(ticks, 8); }
-            case 16 -> {
+            case DOWN -> {
+                if (leg.landed.isEmpty() || !p.isPassenger() || !settled(mc, ticks, 60)) return;
+                shoot(mc, leg.target + "-landed");
+                next(Step.IGNITE, ticks, 5);
+            }
+            case UP -> {
+                if (leg.returned.isEmpty() || !StationLink.inSpace(mc.level) || !settled(mc, ticks, 60)) return;
+                shoot(mc, leg.target + "-returned");
+                next(Step.LEAVE, ticks, 5);
+            }
+            case LEAVE -> {
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                mc.options.keyShift.setDown(p.isPassenger());
+                if (p.isPassenger() || !walk(mc, Vec3.atBottomCenterOf(StationCamp.station.helm().south()), .7)) return;
+                HabitatClient.log("Walked back to the helm from " + leg.target);
+                flown.add(leg.target);
+                observations.put(leg.target, Map.of("clicked", leg.clicked, "site", leg.site, "fare", leg.fare,
+                        "rocketLanded", leg.landed, "rocketReturned", leg.returned));
+                boolean onward = flown.size() < ROUTE.size();
+                StationCamp.leg = onward ? new StationCamp.Leg(ROUTE.get(flown.size())) : null;
+                StationCamp.galacticraft = !onward;
+                next(onward ? Step.CHART : Step.GC_PAD, ticks, 10);
+            }
+            case GC_PAD -> { if (StationCamp.galacticraftReady && mc.level.dimension() == Level.OVERWORLD) next(Step.GC_TAKE, ticks, 40); }
+            case GC_TAKE -> { if (take(mc, GC_ROCKET, 4, 4)) next(Step.GC_PLACE, ticks, 8); }
+            case GC_PLACE -> {
                 if (p.getInventory().selected != 4) {
                     p.getInventory().selected = 4;
                     return;
                 }
-                HabitatClient.log("Used pre-fueled rocket on original pad " + mc.level.getBlockState(GC_PAD));
-                use(mc, GC_PAD);
-                next(ticks, 15);
+                HabitatClient.log("Used pre-fueled rocket on original pad " + mc.level.getBlockState(StationCamp.GC_PAD));
+                use(mc, StationCamp.GC_PAD);
+                next(Step.GC_BOARD, ticks, 15);
             }
-            case 17 -> {
+            case GC_BOARD -> {
                 for (var e : mc.level.entitiesForRendering()) {
                     var id = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType());
                     if (id.getNamespace().equals("galacticraftcore") && e.distanceToSqr(p) < 49
                             && (id.getPath().contains("rocket") || id.getPath().contains("spaceship"))) {
                         HabitatClient.log("Boarding original entity " + id);
                         mc.gameMode.interact(p, e, InteractionHand.MAIN_HAND);
-                        next(ticks, 10);
+                        next(Step.GC_IGNITE, ticks, 10);
                         break;
                     }
                 }
             }
-            case 18 -> {
+            case GC_IGNITE -> {
                 if (p.isPassenger()) {
                     KeyMapping.set(mc.options.keyJump.getKey(), true);
-                    next(ticks, 6);
+                    next(Step.GC_FLY, ticks, 6);
                 }
             }
-            case 19 -> {
+            case GC_FLY -> {
                 // A second press confirms launch without a parachute in the original mod.
-                int sinceFirstPress = ticks - phaseChanged;
-                KeyMapping.set(mc.options.keyJump.getKey(), sinceFirstPress >= 18 && sinceFirstPress < 24);
+                KeyMapping.set(mc.options.keyJump.getKey(), age >= 18 && age < 24);
                 if (p.isPassenger() && p.getY() > 197) gcFlew = true;
                 if (sc != null && sc.getClass().getName().equals("retrofit.forge.client.LegacyPlainScreen")) {
-                    selectMoon(sc);
-                    next(ticks, 12);
+                    next(Step.GC_SELECT, ticks, 60);
                 }
             }
-            case 20 -> {
+            case GC_SELECT -> {
                 if (sc != null && sc.getClass().getName().equals("retrofit.forge.client.LegacyPlainScreen")) {
-                    HabitatClient.snap(mc, "03-galacticraft-destination");
-                    sc.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
-                    HabitatClient.log("Pressed Enter in the original Galacticraft destination screen");
-                    next(ticks, 6);
+                    flyToMoon(mc, sc, age);
+                    if (age >= 160) next(Step.GC_LAND, ticks, 6);
                 }
             }
-            case 21 -> {
+            case GC_LAND -> {
                 if (gcFlew && sc == null && mc.level.dimension().location().toString().equals(MOON)
                         && p.onGround() && p.getY() < 180) {
-                    HabitatClient.snap(mc, "03-galacticraft-moon");
+                    shoot(mc, "galacticraft-moon");
+                    observations.put("flown", flown);
                     observations.put("gcRocketLandedOn", MOON);
                     observations.put("creative", p.isCreative());
                     observations.put("inventoryClose", inventoryClosed);
@@ -234,18 +244,122 @@ public final class CreativeFlightJourney {
                     Files.writeString(RESULT, new Gson().toJson(observations));
                 }
             }
-            default -> throw new IllegalStateException("Unknown flight phase");
         }
-        if (phase % 100 == 0 || ticks % 60 == 0)
-            Files.writeString(Path.of("creative-flight-live.json"), new Gson().toJson(Map.of("phase", phase,
-                    "screen", String.valueOf(sc), "dimension", mc.level.dimension().location().toString(), "observations", observations)));
     }
 
-    private static void next(int ticks, int wait) throws Exception {
-        phase++;
-        phaseChanged = ticks;
+    private static void report(Minecraft mc, Screen sc) throws Exception {
+        Files.writeString(Path.of("creative-flight-live.json"), new Gson().toJson(Map.of("step", step, "screen", String.valueOf(sc),
+                "dimension", mc.level.dimension().location().toString(), "position", mc.player.position().toString(),
+                "vehicle", String.valueOf(mc.player.getVehicle()), "crosshair", String.valueOf(mc.hitResult), "observations", observations,
+                "station", StationCamp.status, "chart", chart(sc))));
+    }
+
+    /** What the open star chart was told about this trip's destination. */
+    private static String chart(Screen sc) throws ReflectiveOperationException {
+        if (!(sc instanceof ChartScreen) || StationCamp.leg == null) return "";
+        var field = ChartScreen.class.getDeclaredField("data");
+        field.setAccessible(true);
+        var chart = (VoyageNetwork.Chart) field.get(sc);
+        return "energy " + chart.energy() + ", " + chart.ship() + ", " + chart.ports().stream().filter(row -> row.id().equals(StationCamp.leg.target)).toList();
+    }
+
+    private static void next(Step following, int ticks, int wait) throws Exception {
+        step = following;
+        since = ticks;
         waitUntil = ticks + wait;
-        HabitatClient.log("Creative flight reached phase " + phase);
+        mark = 0;
+        HabitatClient.log("Creative flight reached " + step);
+    }
+
+    private static void shoot(Minecraft mc, String name) {
+        if (!shots.contains(name)) shots.add(name);
+        HabitatClient.snap(mc, String.format(java.util.Locale.ROOT, "%02d-%s", shots.indexOf(name) + 1, name));
+    }
+
+    /** Looks at the seated pilot from behind; true once that view has been drawn for {@code wait} ticks. */
+    private static boolean settled(Minecraft mc, int ticks, int wait) {
+        if (mark == 0) {
+            mark = ticks;
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            mc.player.setXRot(25);
+        }
+        return ticks - mark >= wait;
+    }
+
+    private static void aim(Minecraft mc, Vec3 at) {
+        mc.player.lookAt(EntityAnchorArgument.Anchor.EYES, at);
+    }
+
+    /** Holds the walk key toward {@code goal}, and jump against an edge, until within {@code reach} of it. */
+    private static boolean walk(Minecraft mc, Vec3 goal, double reach) {
+        var p = mc.player;
+        boolean there = Math.hypot(goal.x - p.getX(), goal.z - p.getZ()) < reach;
+        aim(mc, new Vec3(goal.x, p.getEyeY(), goal.z));
+        mc.options.keyUp.setDown(!there);
+        mc.options.keyJump.setDown(!there && p.horizontalCollision && p.onGround());
+        return there;
+    }
+
+    private static void jumpKey(Minecraft mc, boolean down) {
+        mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), mc.options.keyJump.getKey().getValue(), 0,
+                down ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE, 0);
+    }
+
+    private static Entity rocket(Minecraft mc) {
+        for (var e : mc.level.entitiesForRendering())
+            if (AR_ROCKET.equals(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()))) return e;
+        throw new IllegalStateException("The client sees no Advanced Rocketry rocket");
+    }
+
+    private static void closeWithInventoryKey(Minecraft mc, Screen sc) {
+        var mapping = mc.options.keyInventory;
+        var old = mapping.getKey();
+        int key = GLFW.GLFW_KEY_I;
+        mapping.setKey(InputConstants.Type.KEYSYM.getOrCreate(key));
+        var pressed = new net.minecraftforge.client.event.ScreenEvent.KeyPressed.Pre(sc, key, 0, 0);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(pressed);
+        mapping.setKey(old);
+        if (mc.screen != null || !pressed.isCanceled()) throw new IllegalStateException("Rebound inventory key did not close the star chart");
+        inventoryClosed = true;
+    }
+
+    private static boolean active(Screen sc, String key) {
+        return sc != null && sc.children().stream().anyMatch(child -> child instanceof Button b && b.active
+                && b.getMessage().getContents() instanceof TranslatableContents t && key.equals(t.getKey()));
+    }
+
+    private static void pickSite(Screen sc, StationCamp.Leg leg) throws Exception {
+        int size = orbitScreen(sc, "mapSize");
+        double x = LandingMap.pixel(SITES[site][0], size) + .5, z = LandingMap.pixel(SITES[site][1], size) + .5;
+        leg.clicked = new int[] {LandingMap.coordinate(x, size), LandingMap.coordinate(z, size)};
+        double left = orbitScreen(sc, "mapLeft") + x, top = orbitScreen(sc, "mapTop") + z;
+        sc.mouseClicked(left, top, 0);
+        sc.mouseReleased(left, top, 0);
+        HabitatClient.log("Clicked the landing chart of " + leg.target);
+    }
+
+    private static int orbitScreen(Screen sc, String method) throws ReflectiveOperationException {
+        var measure = sc.getClass().getDeclaredMethod(method);
+        measure.setAccessible(true);
+        return (int) measure.invoke(sc);
+    }
+
+    private static OrbitWire.Clearance clearance(Screen sc) throws ReflectiveOperationException {
+        if (sc == null) return null;
+        var field = sc.getClass().getDeclaredField("landingSite");
+        field.setAccessible(true);
+        var answer = (OrbitWire.Site) field.get(sc);
+        return answer == null ? null : answer.clearance();
+    }
+
+    private static boolean refused(Screen sc) throws ReflectiveOperationException {
+        var answer = clearance(sc);
+        return answer != null && answer != OrbitWire.Clearance.PENDING && answer != OrbitWire.Clearance.CLEAR;
+    }
+
+    private static void nextSite(Screen sc) throws Exception {
+        HabitatClient.log("Refused landing site " + SITES[site][0] + ", " + SITES[site][1] + ": " + clearance(sc));
+        if (++site == SITES.length) throw new IllegalStateException("No clear landing site");
     }
 
     private static void use(Minecraft mc, BlockPos pos) {
@@ -291,24 +405,46 @@ public final class CreativeFlightJourney {
                 && (stack.getTag() == null ? 0 : stack.getTag().getInt("LegacyMeta")) == meta;
     }
 
-    private static void selectMoon(net.minecraft.client.gui.screens.Screen screen) throws Exception {
+    /** Clicks the Earth, then the Moon below it, then the launch button, as they are listed on the original map. */
+    private static void flyToMoon(Minecraft mc, Screen screen, int age) throws Exception {
         var unwrap = screen.getClass().getDeclaredMethod("legacyScreen");
         unwrap.setAccessible(true);
         var legacy = unwrap.invoke(screen);
-        var type = legacy.getClass();
-        var chart = type.getClassLoader().loadClass("micdoodle8.mods.galacticraft.core.client.gui.screen.GuiCelestialSelection");
-        if (!chart.isInstance(legacy)) throw new IllegalStateException("Unexpected native flight screen: " + type);
-        var moon = type.getClassLoader().loadClass("micdoodle8.mods.galacticraft.core.GalacticraftCore").getField("moonMoon").get(null);
-        var reachable = (java.util.Collection<?>) chart.getField("possibleBodies").get(legacy);
-        if (type.getName().equals("galaxyspace.core.client.gui.screen.GSGuiCelestialSelection")) {
-            var expanded = (java.util.Collection<?>) type.getField("possibleBodiesGS").get(legacy);
-            if (expanded != null && expanded.contains(moon)) reachable = expanded;
+        var loader = legacy.getClass().getClassLoader();
+        var chart = loader.loadClass("micdoodle8.mods.galacticraft.core.client.gui.screen.GuiCelestialSelection");
+        if (!chart.isInstance(legacy)) throw new IllegalStateException("Unexpected native flight screen: " + legacy.getClass());
+        var bodies = loader.loadClass("micdoodle8.mods.galacticraft.core.GalacticraftCore");
+        Object earth = bodies.getField("planetOverworld").get(null), moon = bodies.getField("moonMoon").get(null);
+        int edge = (int) field(chart, "BORDER_WIDTH", null) + (int) field(chart, "BORDER_EDGE_WIDTH", null);
+        // Choosing the Moon makes the Earth the head of the list, so look the Earth up only before that.
+        if (age == 60 || age == 100) {
+            int row = listed(chart, legacy, field(chart, "selectedParent", legacy), earth);
+            if (age == 100) row += 1 + listed(chart, legacy, earth, moon);
+            click(screen, edge + 30, edge + 56 + 14 * row);
         }
-        if (reachable == null || !reachable.contains(moon))
-            throw new IllegalStateException("The original Galacticraft map does not offer the Moon");
-        // Highlight the original Moon before the chart handles its Enter action.
-        var selected = chart.getDeclaredField("selectedBody");
-        selected.setAccessible(true);
-        selected.set(legacy, moon);
+        if (age != 160) return;
+        if (field(chart, "selectedBody", legacy) != moon) throw new IllegalStateException("The clicks on the original map did not select the Moon");
+        HabitatClient.log("Clicked the Moon on the original Galacticraft map");
+        shoot(mc, "galacticraft-destination");
+        click(screen, screen.width - edge - 40, edge + 6);
+    }
+
+    private static int listed(Class<?> chart, Object legacy, Object parent, Object body) throws ReflectiveOperationException {
+        var children = chart.getDeclaredMethod("getChildren", Object.class);
+        children.setAccessible(true);
+        int row = ((List<?>) children.invoke(legacy, parent)).indexOf(body);
+        if (row < 0) throw new IllegalStateException(body + " is not on the original map below " + parent);
+        return row;
+    }
+
+    private static Object field(Class<?> type, String name, Object of) throws ReflectiveOperationException {
+        var field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(of);
+    }
+
+    private static void click(Screen screen, int x, int y) {
+        screen.mouseClicked(x, y, 0);
+        screen.mouseReleased(x, y, 0);
     }
 }

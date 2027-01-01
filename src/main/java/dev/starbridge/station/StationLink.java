@@ -15,11 +15,16 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.fml.ModList;
 
 import java.util.ArrayDeque;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -44,6 +49,8 @@ public final class StationLink {
     /** Longest side of a station hull, the limit the orbital hull survey accepts. */
     static final int MAX_SPAN = 320;
     private static final long REBIND_TICKS = 600;
+    /** Advanced Rocketry's orbit for a station that is between two worlds. */
+    private static final int IN_WARP = Integer.MIN_VALUE;
     private static final Map<UUID, Long> BOUND = new HashMap<>();
     private static boolean warned;
 
@@ -51,6 +58,26 @@ public final class StationLink {
 
     public static void register() {
         MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> { BOUND.clear(); warned = false; });
+        if (ModList.get().isLoaded("retrofit"))
+            MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerStartedEvent e) -> recallStranded());
+    }
+
+    /**
+     * Brings stations whose world is gone, for example with its mod, back into orbit of the Earth. Advanced Rocketry
+     * does this while it loads, before other mods register their worlds, so the dock add-on takes that check out.
+     */
+    private static void recallStranded() {
+        try {
+            Object worlds = invoke(WORLD_LIST, null);
+            for (Object station : List.copyOf((Collection<?>) invoke(STATION_LIST, invoke(SPACE_MANAGER, null)))) {
+                int world = (int) invoke(STATION_ORBITING, station);
+                if (world == IN_WARP || (boolean) invoke(WORLD_LISTED, worlds, world) || (boolean) invoke(DIMENSION_REGISTERED, null, world)) continue;
+                Starbridge.LOGGER.warn("Station {} orbits world {}, which no longer exists; moving it to the Earth", invoke(STATION_ID, station), world);
+                enterOrbit(station, 0);
+            }
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+            Starbridge.LOGGER.warn("Cannot check which worlds the space stations orbit", LegacyContract.cause(failure));
+        }
     }
 
     /** The legacy dimension number of Advanced Rocketry's space dimension, if it is installed. */
@@ -148,6 +175,18 @@ public final class StationLink {
     public static void moveTo(Station station, CelestialPort target) throws ReflectiveOperationException {
         int id = CelestialPort.legacyId(target.dimension())
                 .orElseThrow(() -> new IllegalStateException("orbit.starbridge.unavailable"));
-        invoke(STATION_MOVE, invoke(SPACE_MANAGER, null), station.handle(), id);
+        enterOrbit(station.handle(), id);
+    }
+
+    /** The same for an original station object and a legacy world number. */
+    public static void enterOrbit(Object station, int world) throws ReflectiveOperationException {
+        Object manager = invoke(SPACE_MANAGER, null);
+        invoke(STATION_MOVE_UNSAID, manager, station, world, false);
+        // Advanced Rocketry answers the overworld for every world it does not list, which is all original
+        // ones but the Moon, and has just put the station back around Earth. Name the world itself.
+        if ((int) invoke(STATION_ORBITING, station) != world)
+            invoke(SET_PARENT_WORLD, invoke(STATION_PROPERTIES, station), LegacyContract.create(NEW_WORLD_PROPERTIES, world), false);
+        // Only now tell the clients. In single player they share this station and would put it back around Earth.
+        invoke(STATION_MOVE, manager, station, world);
     }
 }

@@ -35,8 +35,9 @@ public final class OriginalShipyard {
         RocketTransfer.register();
         RocketRouting.register();
         NativeWarp.register();
+        RocketRiders.register();
+        DepartedRockets.register();
         dev.starbridge.station.StationLink.register();
-        OriginalShipyardFixture.register();
     }
 
     private static void use(PlayerInteractEvent.RightClickBlock event) {

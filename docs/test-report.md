@@ -1,5 +1,66 @@
 # Verification log
 
+## 2027-01-01 · What the pilot sees: own rocket, Mars and Galacticraft's map
+
+Hosted run [`53077615608`](https://github.com/Wayne1145/starbridge/actions/runs/53077615608) (`7e585a0`) repeated the whole `creative-flight` journey below and passed; the build of the same commit is [`53077610588`](https://github.com/Wayne1145/starbridge/actions/runs/53077610588). All 17 screenshots were looked at. They show that three display faults of run `52065652793` are gone:
+
+- **Own rocket.** The rocket now stands on the deck or ground with its pilot inside. Before, it was drawn inside the deck below a floating pilot.
+- **Mars.** The rocket's display names "火星" and the ground below the station is red. Before, both were the Earth.
+- **Galacticraft's destination map.** The map is drawn. The test now clicks the Earth, the Moon and the launch button on it instead of setting the Moon in code, and the rocket landed on the Moon. Before, the screenshot showed only the sky. Retrofit drops the map's own projection, which left the whole picture too deep for the modern screen, so players would have seen the same.
+
+All three fixes are in the dock add-on. Its check against Advanced Rocketry 1.4.0-32 now covers seven original classes.
+
+`qa/station-voyage` was repeated with the new add-on on the local dedicated server without Valkyrien Skies. The Moon, home, Mars and the check after a restart passed. Both tests now also check that the pilot sits at the height of the seat after each landing, in a rocket with a tank above the seat.
+
+Run `53075705617` (`47628a9`) flew both round trips but stopped on the destination map because of a mistake in the test. Its first picture in the rocket read "Dest: N/A"; the later ones, and all of run `53077615608`, name the destination. The test puts the chip into the rocket on the server, and the client had probably not heard of it yet; this was not confirmed.
+
+The client log of the passing run has four "Can't keep up" warnings. Three report 2 to 3 seconds; the one at the first departure from the Earth reports 10.7 seconds. The earlier runs did not exceed 4 seconds there, and the cause was not looked into.
+
+Not covered: how worlds other than the Moon and Mars look from a station, where a world gets the closest of Advanced Rocketry's own pictures, seats that are not in the middle of a rocket, several players, and everything listed as not covered below.
+
+## 2026-12-27 · Station voyage in the graphical client: Moon and Mars
+
+Hosted run [`52065652793`](https://github.com/Wayne1145/starbridge/actions/runs/52065652793) (`076ce65`) passed `creative-flight` in the full pack with Valkyrien Skies 2.4.11 installed; the build of the same commit is [`52065649024`](https://github.com/Wayne1145/starbridge/actions/runs/52065649024). A creative player in a single-player world, driven by simulated mouse and keyboard input, did the following for the Moon and then for Mars:
+
+- Right-clicked the helm on the station, picked the world on the star chart and started the autopilot.
+- Opened the landing chart, clicked a site at 40, 40, and pressed "进入轨道". The fares were 60,000 and 160,000 FE.
+- Walked to the original rocket, right-clicked it to get in and pressed the jump key. Advanced Rocketry landed it on the chosen site.
+- Pressed the jump key again, returned to the station deck, got out and walked back to the helm.
+
+It then took an original Galacticraft rocket from the creative menu and flew it from the ground to the Moon. The client was running for about 13 minutes. The artifact `remote-flight-menus-52065652793-1` holds 17 screenshots, the client log and the list of actions. The client log has four "Can't keep up" warnings of 2 to 4 seconds.
+
+The earlier runs found three bugs that the dedicated server test could not see. Each fix was confirmed by repeating the same steps:
+
+- Right-clicking a rocket never seated the player (run `52039019311`). The server test sent the two packets of a click in the opposite order; it now uses the client's order.
+- The jump key did not launch the rocket, although the screen says "Press Space to take off!" (run `52040160953`, attempt 2).
+- In single player the station went back to the Earth right after it arrived at Mars, with the fare already charged (same run). Dedicated servers are not affected.
+
+Run `52040160953` attempt 1 never opened a game window and tested nothing. Runs `52035898410` and `52036973610` stopped at the star chart because the test registered and unpacked its station in the same tick, which no player can do.
+
+On January 1, 2027, `qa/station-voyage` was repeated with the same code on a local dedicated server without Valkyrien Skies. It passed the Moon, home and Mars, with the client's packet order for boarding, and the save check after one restart. A first attempt was cut off by the script's default limit of 15 minutes while the rocket was leaving Mars; the full run took about 17 minutes and needs `--limit 1800` on this machine.
+
+Known at the time, and fixed in the entry above: while you ride a rocket, your own screen draws it too low by a little more than the height of its seat. The test rocket disappeared into the station deck and its pilot seemed to float. Advanced Rocketry shifts the rocket for its own pilot, and Retrofit does not expect that. The flight itself is not affected.
+
+Two more display faults were seen and are fixed in the entry above. At Mars the rocket's own display names the destination "Earth" and the view below the station is still the Earth, because Advanced Rocketry does not list Mars; the rocket does land on Mars. The picture of Galacticraft's destination map shows only the sky: the map was open and offered the Moon, which the test selected in code rather than by a click. Whether a player would see the map is not established.
+
+Not covered: survival mode and breathing on the surface, several players, real mouse and keyboard, launching and building a station by hand, navigation calibration, station power, random orbit events, and leaving and reopening a single-player world with a station at Mars. The test provides the station, the assembled rocket, its fuel and the helm's energy. The `FactoryTrial` in `qa/native-fuel` now uses the package with test fixtures and compiles, but was not run: it starts a client on the local desktop, and its later steps still wait for the old shipyard screen that new rockets no longer open.
+
+## 2026-12-27 · Station voyage: crewed round trips to the Moon, home and Mars
+
+A local dedicated Forge 47.4.28 server with the full original packs ran `qa/station-voyage` against the release jar and the rebuilt dock add-on, on a fresh world. Valkyrien Skies was left out because its physics library crashes on this machine when it opens about 90 dimensions.
+
+- One simulated pilot in survival mode, without operator rights but set to take no damage, flew one station from the Earth to the Moon, back home and on to Mars. The fares were 60,000, 60,000 and 160,000 FE. The helm, the pilot and 17 diamonds in a chest stayed in place on every leg.
+- At each stop the pilot rode the same original rocket down to the surveyed site and launched from there back to the station deck. The run checks that the pilot is seated after each landing and after each return.
+- After each of two restarts the station was still in orbit of Mars and all three landing sites were kept. A second station, saved in orbit of a world that does not exist, was brought back to the Earth.
+
+The flight log holds nine "Can't keep up" warnings, at departures and world changes. Most report 2 to 5 seconds; arriving above the Moon took 7 seconds and above Mars 10. The server kept pace on the ground and while cruising.
+
+The first runs failed and led to these fixes, each confirmed by the final run: stations stayed at the Earth when sent to any world but the Moon; crewed rockets refused to launch for such worlds; every home landing site was reported as occupied; the crew fell out of the rocket when it changed worlds; a second launch from the same pad stopped at 1,000 blocks against the invisible remains of the first; Mars ground was ticked block by block and slowed the server; and a restart moved the station from Mars back to the Earth.
+
+The same tree passed 140 unit tests, 14 game tests, the dock add-on's check against Advanced Rocketry 1.4.0-32 and 24 MCP bridge tests. The release jar contains no test fixtures.
+
+Not covered: the graphical client, real players, Valkyrien Skies installed together, launching a station from the ground with a rocket, breathing on the surface, navigation calibration, power generation on the station and random orbit events. The hosted workflows were not run.
+
 ## 2026-11-29 · Round 5: batched orbit drawing, finer hulls, hull breach cost
 
 Branch `round5-polish` (`eaa0c76`) on hosted Linux runners with the full original packs:
@@ -196,7 +257,7 @@ On a local dedicated server, `OrbitCaptain` and `OrbitEngineer` traveled from th
 | Moon berth | 188,000 FE | 2 | Same counts. The fixture then added 5 amethyst shards to a second chest slot. |
 | Home berth | 176,000 FE | 2 | 17 diamonds, 5 items in the return slot and 8 across the furnace input and output |
 
-Each leg charged 12,000 FE. The fixture assembled a parked 7 × 7 iron deck with a flight core, chest and furnace. It seeded the journal prerequisites for both players, gave the captain the Moon discovery, placed both on deck and invoked the usual departure method on the server. The furnace started with 8 iron ore and 3 coal. Its check summed the input and output counts, leaving the smelting rate and remaining fuel unmeasured. At the Moon berth the server opened the engineer's container, wrote the shards directly and closed it. The test checked the return slot's count. Manual telescope use, client inventory clicks and use of machinery on a moving deck still need a gameplay test. [DedicatedVoyageSmoke.java](../src/main/java/dev/starbridge/testing/DedicatedVoyageSmoke.java)
+Each leg charged 12,000 FE. The fixture assembled a parked 7 × 7 iron deck with a flight core, chest and furnace. It seeded the journal prerequisites for both players, gave the captain the Moon discovery, placed both on deck and invoked the usual departure method on the server. The furnace started with 8 iron ore and 3 coal. Its check summed the input and output counts, leaving the smelting rate and remaining fuel unmeasured. At the Moon berth the server opened the engineer's container, wrote the shards directly and closed it. The test checked the return slot's count. Manual telescope use, client inventory clicks and use of machinery on a moving deck still need a gameplay test. [DedicatedVoyageSmoke.java](../src/fixtures/java/dev/starbridge/testing/DedicatedVoyageSmoke.java)
 
 During both transfers, VS logged physics frames for ship 43 while it could not find that ID. The server also reported being 2,213 ms (44 ticks) behind after lunar arrival. The run did not profile the cause or individual transfer timings. The fixture timer reached 1,440 server ticks including the wait for the crew to log in. Large crewed ships, sustained 10–30-player operation, restart recovery and continuous flight between worlds require separate tests.
 

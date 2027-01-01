@@ -11,7 +11,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** A position near the deck may be inside a chest or on the planet below it. Confirm real footing before delivery. */
+/**
+ * A position near the deck may be inside a chest or on the planet below it. Confirm real footing before delivery.
+ * Only used by {@link HullTransit}. Removed in 0.4.0.
+ */
 final class ArrivalDeck {
     private static final Map<UUID, Map<UUID, Check>> checks = new HashMap<>();
     private static final double CONTACT = .075;

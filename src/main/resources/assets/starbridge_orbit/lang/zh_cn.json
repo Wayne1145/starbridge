@@ -95,7 +95,7 @@
   "orbit.starbridge.no_fuel": "请回舰桥补充燃料。着陆和返航用能已预留。",
   "orbit.starbridge.unavailable": "驾驶席暂不可用。",
   "orbit.starbridge.leave_cabin": "航程已暂停。请返回船舱，重新打开舰桥。",
-  "orbit.starbridge.board": "请先组装火箭，再登上它的固定船舱使用太空驾驶席。",
+  "orbit.starbridge.board": "请先登上装有这座舰桥的空间站，再使用太空驾驶席。",
   "orbit.starbridge.already": "本船已有航程，再次打开舰桥可继续驾驶。",
   "orbit.starbridge.choose": "请在星图选择另一个可前往的天体。",
   "orbit.starbridge.launch_fuel": "请补充推进、着陆与返航所需燃料。",

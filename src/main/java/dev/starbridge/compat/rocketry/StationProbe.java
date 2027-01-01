@@ -3,6 +3,7 @@ package dev.starbridge.compat.rocketry;
 import dev.starbridge.compat.galacticraft.CelestialPort;
 import dev.starbridge.compat.galacticraft.OriginalStarMap;
 import dev.starbridge.compat.legacy.LegacyContract;
+import dev.starbridge.station.StationLink;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
@@ -47,7 +48,7 @@ public final class StationProbe {
             throw new IllegalStateException("Stand on a space station first.");
         Object station = invoke(STATION_AT, manager, player.getBlockX(), player.getBlockZ());
         if (station == null) throw new IllegalStateException("No station at this position.");
-        invoke(STATION_MOVE, manager, station, target);
+        StationLink.enterOrbit(station, target);
         return "Moved: " + describe(player, station);
     }
 

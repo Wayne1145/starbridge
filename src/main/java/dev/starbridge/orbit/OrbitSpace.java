@@ -50,6 +50,8 @@ import java.util.UUID;
  * hull, the cabin, its machines, loose entities and crew move together into Advanced Rocketry's
  * space dimension, where the rest of the flight runs. Landing assembles the VS ship from there.
  * Without that dimension the cabin stays above the departure world, as before.
+ *
+ * <p>Only moves cabins of voyages saved before stations became the ships. Removed in 0.4.0.</p>
  */
 public final class OrbitSpace extends SavedData {
     /** Advanced Rocketry's shared space station dimension, as Retrofit 0.6.2 names it. */

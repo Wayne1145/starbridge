@@ -385,7 +385,6 @@ public final class OrbitModule {
 
     /** A revoked device cannot finish a queued departure or continue to drive the active maneuver. */
     public static void revokeOrder(ShipCoreBlockEntity core, HelmIssuer issuer) {
-        dev.starbridge.transit.SurfaceLiftChunks.cancel(core.id(), issuer);
         var flight = leg(core);
         if (flight == null || !flight.issuer.equals(issuer)) return;
         boolean paused = flight.suspended;

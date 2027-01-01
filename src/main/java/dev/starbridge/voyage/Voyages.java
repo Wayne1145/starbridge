@@ -8,6 +8,7 @@ import dev.starbridge.compat.galacticraft.OriginalStarMap;
 import dev.starbridge.orbit.OrbitModule;
 import dev.starbridge.station.StationLink;
 import dev.starbridge.transit.HullTransit;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -103,16 +104,20 @@ public final class Voyages {
         return DriveEconomy.fare(from.fareTo(to), dev.starbridge.orbit.ShipRatings.last(core).map(dev.starbridge.orbit.ShipRating::costFactor).orElse(1.0));
     }
 
-    public record ApproachTarget(ServerLevel level, Vec3 home) {}
+    /** Where to survey: around a ship's recorded berth {@code home}, or on the ground with chart positions counted from {@code origin}. */
+    public record ApproachTarget(ServerLevel level, Vec3 home, BlockPos origin) {
+        public ApproachTarget(ServerLevel level, Vec3 home) { this(level, home, BlockPos.ZERO); }
+    }
 
     public static ApproachTarget approachTarget(ShipCoreBlockEntity core, String targetKey) {
         var server = ((ServerLevel)core.getLevel()).getServer();
         var target = OriginalStarMap.ports(server).get(targetKey);
         if (target == null || target.dimension() == null || server.getLevel(target.dimension()) == null)
             throw new IllegalStateException("orbit.starbridge.unavailable");
-        Vec3 home = targetKey.equals("home") ? VoyageLog.get(server).home(core.id()) : null;
         // A station's rockets land around the world spawn; the chart shows offsets from it.
-        if (targetKey.equals("home") && StationLink.onStation(core)) home = Vec3.atBottomCenterOf(server.overworld().getSharedSpawnPos());
+        if (targetKey.equals("home") && StationLink.onStation(core))
+            return new ApproachTarget(server.overworld(), null, server.overworld().getSharedSpawnPos());
+        Vec3 home = targetKey.equals("home") ? VoyageLog.get(server).home(core.id()) : null;
         if (targetKey.equals("home") && home == null) throw new IllegalStateException("orbit.starbridge.site_unavailable");
         return new ApproachTarget(server.getLevel(target.dimension()), home);
     }

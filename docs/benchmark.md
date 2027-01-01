@@ -1,5 +1,7 @@
 # Isolated large-ship benchmark yard
 
+The benchmark yard is test code in `src/fixtures`. The released JAR does not contain it: use a development run (`runServer`, `runClient`) or the JAR from `./gradlew reobfQaJar`.
+
 `BenchmarkModule.register()` registers its Forge events and operator commands. It creates no terrain in normal gameplay worlds. The `starbridge:shipyard` dimension is void; all development construction happens there, in newly reserved plots spaced 1,024 blocks apart.
 
 ## Commands

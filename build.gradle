@@ -8,6 +8,17 @@ version = mod_version
 base { archivesName = 'starbridge-1.20.1' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(17) }
 
+// Game tests, benchmark ships and server fixtures: part of development runs and qaJar, never of the released jar.
+sourceSets {
+    fixtures {
+        compileClasspath += main.compileClasspath + main.output
+    }
+    test {
+        compileClasspath += fixtures.output
+        runtimeClasspath += fixtures.output
+    }
+}
+
 minecraft {
     mappings channel: 'official', version: minecraft_version
     copyIdeResources = true
@@ -17,7 +28,7 @@ minecraft {
             property 'forge.logging.console.level', 'info'
             property 'mixin.env.remapRefMap', 'true'
             property 'mixin.env.refMapRemappingFile', "${buildDir}/createSrgToMcp/output.srg"
-            mods { starbridge { source sourceSets.main } }
+            mods { starbridge { source sourceSets.main; source sourceSets.fixtures } }
         }
         client {
             workingDirectory project.file(project.findProperty('clientDir') ?: 'run-client')
@@ -95,6 +106,17 @@ jar {
     finalizedBy 'reobfJar'
 }
 
+// The released mod plus its fixtures, under the same file name, for the QA scripts that need them.
+tasks.register('qaJar', Jar) {
+    destinationDirectory = layout.buildDirectory.dir('qa/fixtures')
+    from sourceSets.main.output, sourceSets.fixtures.output
+    with copySpec {
+        from('LICENSE') { into 'META-INF'; rename { 'LICENSE.starbridge' } }
+    }
+    manifest.from(tasks.named('jar', Jar).get().manifest)
+}
+reobf.create('qaJar') { classpath.from(sourceSets.fixtures.compileClasspath) }
+
 apply from: 'gradle/legacy-dock.gradle'
 apply from: 'gradle/local-client.gradle'
 
@@ -111,7 +133,7 @@ tasks.named('createMcpToSrg') {
 
 tasks.register('verifyProductionJar') {
     group = 'verification'
-    dependsOn 'reobfJar'
+    dependsOn 'reobfJar', 'fixturesClasses'
     def archive = tasks.named('jar', Jar).flatMap { it.archiveFile }
     inputs.file(archive)
     def flightLock = file('pack/original-spaceflight.lock.json')
@@ -126,6 +148,10 @@ tasks.register('verifyProductionJar') {
             if (manifest == null || !zip.getInputStream(manifest).withCloseable { Arrays.equals(it.readAllBytes(), flightLock.bytes) }) {
                 throw new GradleException('The flight installation screen needs the same manifest as the distribution.')
             }
+            def fixtures = sourceSets.fixtures.output.classesDirs.asFileTree.matching { include '**/*.class' }
+            def leaked = []
+            fixtures.visit { if (!it.directory && zip.getEntry(it.relativePath.pathString) != null) leaked << it.relativePath.pathString }
+            if (leaked) throw new GradleException("The released JAR contains test fixtures: ${leaked}")
             def entry = zip.getEntry('dev/starbridge/Starbridge.class')
             def constants = zip.getInputStream(entry).withCloseable { new String(it.readAllBytes(), 'ISO-8859-1') }
             // Registries.CREATIVE_MODE_TAB must refer to its Forge 1.20.1 runtime field.
