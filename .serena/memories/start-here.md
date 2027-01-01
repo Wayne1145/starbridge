@@ -16,7 +16,7 @@
 
 高级火箭只认识自己登记过的星球：主世界、Galacticraft 月球和它自己生成的星球。对其余星球，`StationLink.enterOrbit` 补写空间站的环绕编号，`legacy-dock` 的 `DockTransformer` 放行载人火箭的往返，并去掉原版读档时的检查，因为那一刻其他模组还没登记星球；`StationLink.recallStranded` 在服务器启动完成后补做这个检查。改这几处时要一起测，缺一处就会回不了站，或者重启后空间站回到地球。
 
-Retrofit 在每个维度各给玩家一个旧版玩家对象。高级火箭换维度后让旧对象坐进新火箭，`compat/rocketry/RocketRiders` 等火箭实体出现后，把座位交给新对象并同步给真正的玩家。旧火箭在标记死亡前已经改挂到新世界，Retrofit 因此删错了实体表，`DepartedRockets` 负责把它从出发的世界清掉，否则同一发射台第二次发射会被顶住。
+Retrofit 在每个维度各给玩家一个旧版玩家对象。高级火箭换维度后让旧对象坐进新火箭，`compat/rocketry/RocketRiders` 等火箭实体出现后，把座位交给新对象并同步给真正的玩家；右键登箭时旧对象先坐上，也由它让玩家跟着坐进去。跳跃键点火由 `RocketIgnition` 接到高级火箭的 `prepareLaunch`。旧火箭在标记死亡前已经改挂到新世界，Retrofit 因此删错了实体表，`DepartedRockets` 负责把它从出发的世界清掉，否则同一发射台第二次发射会被顶住。
 
 管理员诊断命令：`/starbridge station info`、`/starbridge station orbit <目的地>`、`/starbridge rocket target <目的地>`。
 
@@ -40,10 +40,11 @@ Retrofit 在每个维度各给玩家一个旧版玩家对象。高级火箭换�
 
 ## 待办
 
-1. **图形客户端没有核对过新玩法。** 需要用户在自己的客户端里走一遍：星图、入轨仪选点、「进入轨道」、坐火箭下去再回来。
-2. **没有测过与 Valkyrien Skies 共存时的空间站航程。** 本机内存不够，全套原包加 VS 启动时物理引擎会崩（`KrunchJni64.dll`）。空间站航程本身不用 VS。
-3. **托管测试还停在旧玩法。** `remote-gui.yml` 的 `creative-flight` 验证旧舱段流程，现在无法起航；它和 `qa/native-fuel` 的 `FactoryTrial` 都要改用 `reobfQaJar` 的包。
-4. **`0.4.0` 删除旧流程**，范围见上文。
-5. 没有调用者的 `ShipCoreBlockEntity.addFuel(ItemStack, Player)` 和仍写着「固定船舱」的 `nav.starbridge.flight.cabin_space`，可以随第 4 项一起处理。
+1. **真人没有试过新玩法。** 托管图形客户端已在单人创造存档里走完月球和火星两程，生存模式、多人和重进存档还没有测。需要用户在自己的客户端里走一遍。
+2. **专用服务器上没有测过与 Valkyrien Skies 共存。** 本机装上 VS 会让物理引擎崩溃（`KrunchJni64.dll`）。托管图形客户端的单人存档里两者共存，航程通过。本机跑 `qa/station-voyage` 要加 `--limit 1800`，默认 15 分钟不够。
+3. **其余图形测试还停在旧船坞界面。** `creative-flight` 已改到空间站玩法。`qa/native-fuel` 的 `FactoryTrial` 改用了 `reobfQaJar` 的包，但后段仍在等 `ShipyardScreen`，新火箭不再打开它；托管的 `pad-floor` 和 `forbidden-dock` 也在点它的按钮。
+4. **坐在火箭里时，自己看到的火箭画低了，低的距离比座位高度略多。** 高级火箭的 `RendererRocket` 会为乘坐者改写高度，Retrofit 没有考虑这一点。只影响画面。另外火星轨道上火箭界面仍写着「Dest: Earth」，站下方也还画着地球；托管截图里 Galacticraft 选星图是空白的，原因未查。
+5. **`0.4.0` 删除旧流程**，范围见上文。
+6. 没有调用者的 `ShipCoreBlockEntity.addFuel(ItemStack, Player)` 和仍写着「固定船舱」的 `nav.starbridge.flight.cabin_space`，可以随第 5 项一起处理。
 
 [代码索引](code-map.md) · [验证索引](verification.md) · [测试报告](../../docs/test-report.md) · [融合大纲](../../docs/integration-plan.md) · [2026-12-06 之前的接手记录](development-history-2026-12-06.md) · [更早的历史](development-history-2026-11-23.md)
