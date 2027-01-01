@@ -416,9 +416,12 @@ public final class CreativeFlightJourney {
         var bodies = loader.loadClass("micdoodle8.mods.galacticraft.core.GalacticraftCore");
         Object earth = bodies.getField("planetOverworld").get(null), moon = bodies.getField("moonMoon").get(null);
         int edge = (int) field(chart, "BORDER_WIDTH", null) + (int) field(chart, "BORDER_EDGE_WIDTH", null);
-        int row = listed(chart, legacy, field(chart, "selectedParent", legacy), earth);
-        if (age == 60) click(screen, edge + 30, edge + 56 + 14 * row);
-        if (age == 100) click(screen, edge + 30, edge + 56 + 14 * (row + 1 + listed(chart, legacy, earth, moon)));
+        // Choosing the Moon makes the Earth the head of the list, so look the Earth up only before that.
+        if (age == 60 || age == 100) {
+            int row = listed(chart, legacy, field(chart, "selectedParent", legacy), earth);
+            if (age == 100) row += 1 + listed(chart, legacy, earth, moon);
+            click(screen, edge + 30, edge + 56 + 14 * row);
+        }
         if (age != 160) return;
         if (field(chart, "selectedBody", legacy) != moon) throw new IllegalStateException("The clicks on the original map did not select the Moon");
         HabitatClient.log("Clicked the Moon on the original Galacticraft map");
