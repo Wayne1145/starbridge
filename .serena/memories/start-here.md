@@ -18,7 +18,7 @@
 
 `DockTransformer` 还修正乘坐者看到的画面：自己的火箭画在原处、人坐在座椅高度；没登记的星球由 `DockBridge.shown` 给出名字和外观；Galacticraft 选星图压平深度，因为 Retrofit 会丢掉它的投影。这些改动只看得见，`creative-flight` 的截图才能验证。
 
-Retrofit 在每个维度各给玩家一个旧版玩家对象。高级火箭换维度后让旧对象坐进新火箭，`compat/rocketry/RocketRiders` 等火箭实体出现后，把座位交给新对象并同步给真正的玩家；右键登箭时旧对象先坐上，也由它让玩家跟着坐进去。跳跃键点火由 `RocketIgnition` 接到高级火箭的 `prepareLaunch`。旧火箭在标记死亡前已经改挂到新世界，Retrofit 因此删错了实体表，`DepartedRockets` 负责把它从出发的世界清掉，否则同一发射台第二次发射会被顶住。
+Retrofit 在每个维度各给玩家一个旧版玩家对象。高级火箭换维度后让旧对象坐进新火箭，`compat/rocketry/RocketRiders` 等火箭实体出现后，把座位交给新对象并同步给真正的玩家；右键登箭时旧对象先坐上，也由它让玩家跟着坐进去；玩家坐在任何旧载具里退出再进来时，由它在登录事件里立刻把新对象接上座位，否则载具先走一刻就会把人请下来。Retrofit 存盘调用 1.7.10 的 `func_70039_c`，有乘客的实体什么都不写，`DockTransformer` 因此在 1.7.10 的 `Entity` 基类上改用 `func_98035_c`。跳跃键点火由 `RocketIgnition` 接到高级火箭的 `prepareLaunch`。旧火箭在标记死亡前已经改挂到新世界，Retrofit 因此删错了实体表，`DepartedRockets` 负责把它从出发的世界清掉，否则同一发射台第二次发射会被顶住。
 
 管理员诊断命令：`/starbridge station info`、`/starbridge station orbit <目的地>`、`/starbridge rocket target <目的地>`。
 

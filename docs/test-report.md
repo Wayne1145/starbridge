@@ -1,5 +1,28 @@
 # Verification log
 
+## 2027-01-01 · Two survival players, a reopened save, and leaving the game in a seat
+
+**Graphical client.** Hosted run [`53086486883`](https://github.com/Wayne1145/starbridge/actions/runs/53086486883) (`1a773a8`) passed the `creative-flight` journey, which now does more after Mars:
+
+- It looks down from the station at each of the 41 worlds on the star chart. Every picture was looked at, and every rocket display named the right world. ExtraPlanets' Ceres shows the raw key `planet.CeresEp`, because that mod's language file spells it `CeresEP`.
+- It closes the single-player save while the station orbits Mars and opens it again. The station was still there with its landing site.
+- It then switches to survival mode and rides the rocket to Mars and back in the suit from the install guide. The player was not hurt. Suit, station, rocket and fuel are provided by the test.
+
+Run `53083859264` had shown six second ExtraPlanets worlds (Jupiter, Venus, Io, Europa, Titan and Pluto "2.0") as grey moons. They have their own colours now.
+
+**Two survival players on a local dedicated server.** `qa/station-voyage/run.py --crew` flies one station with two vulnerable players, each with a rocket of their own, to the Moon and Mars. It passed with GalaxySpace loaded and without Valkyrien Skies. The suited players kept full health; an unsuited guest on the open deck fell from 20 to 0.5 in 15 seconds. It found and now covers:
+
+- **Two rockets on one site.** The second rocket landed on the first, which then burnt all its fuel without leaving. It now lands on level ground at least 9 blocks away. On the station, every rocket without a docking pad of its own goes to the centre; with a pad chosen for each, they stood apart.
+- **Leaving the game in a seat.** The vehicle came back empty, without hull, fuel or cargo, and in the air it stayed where it was. Retrofit saves original entities with the 1.7.10 method that writes nothing for one with a rider. `run.py --seats` repeats this in every Galacticraft, ExtraPlanets and GalaxySpace rocket, lander, entry pod and buggy.
+- **The captain leaves during a voyage.** The voyage pauses and can be resumed at the helm.
+- **A player left on the Moon** while the station went to Mars rode their rocket straight back to the station.
+
+The single-pilot voyage and the restart check were repeated as well. Earlier local runs on this page had no GalaxySpace: the test server still had ExtraPlanets' default settings, with which Retrofit skips GalaxySpace. The repeat ran with the two settings from the install guide and passed.
+
+The 10.7 second pause of run `53077615608` did not come back in three later runs; the longest pause was 1.5 seconds. Its cause is unknown.
+
+Not covered: real players with mouse and keyboard, several graphical clients, earning the suit, station and rocket in survival, choosing a docking pad by clicking in the rocket's window (the test sends the choice directly), and everything listed as not covered below.
+
 ## 2027-01-01 · What the pilot sees: own rocket, Mars and Galacticraft's map
 
 Hosted run [`53077615608`](https://github.com/Wayne1145/starbridge/actions/runs/53077615608) (`7e585a0`) repeated the whole `creative-flight` journey below and passed; the build of the same commit is [`53077610588`](https://github.com/Wayne1145/starbridge/actions/runs/53077610588). All 17 screenshots were looked at. They show that three display faults of run `52065652793` are gone:
