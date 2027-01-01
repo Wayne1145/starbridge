@@ -34,8 +34,8 @@ import static dev.starbridge.compat.legacy.LegacyContract.invoke;
  * the move in the arriving rocket, but Retrofit gives the player a new one in each world. Nobody then seats the real
  * player, who falls from orbit height while the rocket lands without them.
  *
- * <p>A player who left the game in the seat comes back with the rocket. If the rocket ticks before Retrofit has updated
- * the player, it finds its original seat empty and drops them.
+ * <p>A player who left the game in the seat of an original vehicle comes back with it. If the vehicle ticks before Retrofit
+ * has updated the player, it finds its original seat empty and drops them.
  */
 public final class RocketRiders {
     /** The arriving rocket appears once its chunk has loaded, usually within two seconds. */
@@ -87,8 +87,8 @@ public final class RocketRiders {
     private static void join(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.getVehicle() == null) return;
         try {
-            Object rocket = OriginalRocketApi.rocket(player.getVehicle());
-            if (rocket != null) invoke(ENTITY_MOUNT, invoke(PLAYER_MIRROR, null, player, true), rocket);
+            Object vehicle = OriginalRocketApi.original(player.getVehicle());
+            if (vehicle != null) invoke(ENTITY_MOUNT, invoke(PLAYER_MIRROR, null, player, true), vehicle);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
             warn(player, failure);
         }

@@ -27,9 +27,11 @@ public final class DockTransformer implements IClassTransformer {
     private static final List<String> MAPS=Arrays.asList(
         "micdoodle8.mods.galacticraft.core.client.gui.screen.GuiCelestialSelection",
         "galaxyspace.core.client.gui.screen.GSGuiCelestialSelection");
+    private static final String ENTITY="net.minecraft.entity.Entity";
     private static final String HOOK="dev/starbridge/legacydock/DockBridge";
     private static final String BUF="Lio/netty/buffer/ByteBuf;";
     @Override public byte[] transform(String raw,String name,byte[] input) {
+        if (input!=null&&ENTITY.equals(name)) return saveRidden(input);
         if (input!=null&&ROCKET.equals(name)) return openLaunches(input);
         if (input!=null&&WORLDS.replace('/','.').equals(name)) return keepOrbits(input);
         if (input!=null&&STATION.equals(name)) return showWorld(name,input,"setOrbitingBody",1);
@@ -83,12 +85,38 @@ public final class DockTransformer implements IClassTransformer {
     }
 
     /**
+     * Retrofit saves every original entity with the 1.7.10 method that writes nothing for one with a rider. A player who
+     * left the game in the seat of a rocket, lander or buggy came back to an empty one without fuel and cargo. The entity
+     * now answers with its twin for ridden entities, which writes the same and does not ask for a rider.
+     */
+    private static byte[] saveRidden(byte[] input) {
+        ClassReader reader=new ClassReader(input);
+        ClassWriter writer=new ClassWriter(reader,ClassWriter.COMPUTE_MAXS);
+        final int[] changed=new int[1];
+        reader.accept(new ClassVisitor(Opcodes.ASM5,writer) {
+            @Override public MethodVisitor visitMethod(int access,String method,String descriptor,String signature,String[] exceptions) {
+                MethodVisitor next=super.visitMethod(access,method,descriptor,signature,exceptions);
+                if(!method.equals("func_70039_c")) return next;
+                next.visitCode();
+                next.visitVarInsn(Opcodes.ALOAD,0);
+                next.visitVarInsn(Opcodes.ALOAD,1);
+                next.visitMethodInsn(Opcodes.INVOKEVIRTUAL,ENTITY.replace('.','/'),"func_98035_c",descriptor,false);
+                next.visitInsn(Opcodes.IRETURN);
+                next.visitMaxs(0,0);
+                next.visitEnd();
+                changed[0]++;
+                return null;
+            }
+        },0);
+        if(changed[0]!=1) throw new IllegalStateException("Unsupported Minecraft 1.7.10 class for Starbridge dock: "+ENTITY);
+        return writer.toByteArray();
+    }
+
+    /**
      * The launch check already asked canTravelTo. Its second question, whether Advanced Rocketry lists the world,
      * silently grounds every crewed rocket bound for an original world other than the Moon.
      * The rocket also names such a world on its display and seats its pilot at the height of the seat. Retrofit asks for
      * that height but not for the original seat position, and by default gets three quarters of the rocket's height.
-     * A player who leaves the game in the seat takes the rocket along. Retrofit saves it with the 1.7.10 method that
-     * writes nothing for an entity with a rider, so the rocket came back without hull, fuel and chip.
      */
     private static byte[] openLaunches(byte[] input) {
         ClassReader reader=new ClassReader(input);
@@ -108,18 +136,10 @@ public final class DockTransformer implements IClassTransformer {
                 height.visitInsn(Opcodes.DRETURN);
                 height.visitMaxs(0,0);
                 height.visitEnd();
-                MethodVisitor save=super.visitMethod(Opcodes.ACC_PUBLIC,"func_70039_c","(Lnet/minecraft/nbt/NBTTagCompound;)Z",null,null);
-                save.visitCode();
-                save.visitVarInsn(Opcodes.ALOAD,0);
-                save.visitVarInsn(Opcodes.ALOAD,1);
-                save.visitMethodInsn(Opcodes.INVOKEVIRTUAL,ROCKET.replace('.','/'),"func_98035_c","(Lnet/minecraft/nbt/NBTTagCompound;)Z",false);
-                save.visitInsn(Opcodes.IRETURN);
-                save.visitMaxs(0,0);
-                save.visitEnd();
                 super.visitEnd();
             }
             @Override public MethodVisitor visitMethod(int access,String method,String descriptor,String signature,String[] exceptions) {
-                if(method.equals("func_70042_X")||method.equals("func_70039_c")) throw new IllegalStateException("Unsupported Advanced Rocketry release for Starbridge dock: "+ROCKET);
+                if(method.equals("func_70042_X")) throw new IllegalStateException("Unsupported Advanced Rocketry release for Starbridge dock: "+ROCKET);
                 MethodVisitor next=super.visitMethod(access,method,descriptor,signature,exceptions);
                 if(method.equals("getTextOverlay")) return new ShownWorld(next,changed,2);
                 if(!method.equals("launch")||!descriptor.equals("()V")) return next;

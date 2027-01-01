@@ -147,7 +147,7 @@ public final class NativeRocket {
         return computer;
     }
 
-    private static Object original(Entity entity) throws ReflectiveOperationException {
+    static Object original(Entity entity) throws ReflectiveOperationException {
         return call(call(entity, "core"), "legacy");
     }
 

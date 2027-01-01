@@ -228,7 +228,7 @@ double apart = Math.max(Math.abs(captain.getX() - mate.getX()), Math.abs(captain
     }
 
     /** Joins as a survival player without operator rights, with whatever the server saved for that player. */
-    private static ServerPlayer join(MinecraftServer server, String name) {
+    static ServerPlayer join(MinecraftServer server, String name) {
         var link = new StationFlight.NoClient();
         new EmbeddedChannel(link);
         var player = new ServerPlayer(server, server.overworld(), new GameProfile(UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)), name));
@@ -238,7 +238,7 @@ double apart = Math.max(Math.abs(captain.getX() - mate.getX()), Math.abs(captain
         return player;
     }
 
-    private static void leave(MinecraftServer server, ServerPlayer player) { player.connection.onDisconnect(net.minecraft.network.chat.Component.literal("left")); }
+    static void leave(MinecraftServer server, ServerPlayer player) { player.connection.onDisconnect(net.minecraft.network.chat.Component.literal("left")); }
 
     private void toHelm(ServerPlayer player) {
         player.stopRiding();

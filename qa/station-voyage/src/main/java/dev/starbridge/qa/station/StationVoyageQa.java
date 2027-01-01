@@ -15,7 +15,7 @@ import java.util.Map;
 /**
  * Dedicated-server check of the station voyage. {@code -Dstarbridge.stationVoyageQa=fly} flies the
  * route and saves; {@code =reopen} starts the saved world again and checks what survived. {@code =crew} flies
- * two vulnerable survival players in a world of its own.
+ * two vulnerable survival players in a world of its own, and {@code =seats} leaves and rejoins in every original vehicle.
  */
 @Mod("starbridgestationvoyageqa")
 public final class StationVoyageQa {
@@ -25,6 +25,7 @@ public final class StationVoyageQa {
     private final Map<String, Object> proof = new LinkedHashMap<>();
     private final StationFlight flight = new StationFlight(proof);
     private final CrewVoyage crew = new CrewVoyage(proof);
+    private final SeatCheck seats = new SeatCheck(proof);
     private boolean done;
 
     public StationVoyageQa() {
@@ -40,6 +41,7 @@ public final class StationVoyageQa {
             boolean passed = switch (mode) {
                 case "fly" -> flight.tick(server);
                 case "crew" -> crew.tick(server);
+                case "seats" -> seats.tick(server);
                 default -> SavedStation.check(server, proof);
             };
             if (passed) finish(server, null);
