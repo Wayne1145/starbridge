@@ -13,6 +13,7 @@ public final class DockBridge {
     private DockBridge() {}
     private static volatile Field monitor;
     private static volatile Method blockAt;
+    private static volatile Method canBreath;
     private static final Map<Integer,Object> shown=new ConcurrentHashMap<>();
     public static int scanLimit(Object world, int x, int y, int z) {
         if (world == null) return 16;
@@ -81,6 +82,16 @@ public final class DockBridge {
             case "europa": case "enceladus": case "triton": case "pluto": return "ICEWORLD";
             default: return "MOON";
         }
+    }
+    /** Galacticraft marks its monsters, and those of its add-ons, as needing no air. Advanced Rocketry only looks at their armor. */
+    public static boolean needsNoAir(boolean protectedByArmor,Object being) {
+        if(protectedByArmor) return true;
+        try {
+            if(canBreath==null) canBreath=Class.forName("micdoodle8.mods.galacticraft.api.entity.IEntityBreathable",false,
+                being.getClass().getClassLoader()).getMethod("canBreath");
+            return canBreath.getDeclaringClass().isInstance(being)&&(Boolean)canBreath.invoke(being);
+        } catch (ClassNotFoundException alone) { return false; }
+        catch (ReflectiveOperationException e) { throw new IllegalStateException("Cannot ask whether a creature needs air",e); }
     }
     /** Original packets for small rockets retain the one-byte layout. Each longer axis uses an extension marker. */
     public static ByteBuf writeAxis(ByteBuf out,int length) {

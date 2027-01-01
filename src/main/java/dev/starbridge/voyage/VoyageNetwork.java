@@ -255,7 +255,8 @@ public final class VoyageNetwork {
     }
     public static void open(ServerPlayer p,ShipCoreBlockEntity core) {
         if (permitted(p,core) && dev.starbridge.orbit.OrbitModule.active(core) && dev.starbridge.orbit.OrbitModule.aboard(p,core)) {
-            dev.starbridge.orbit.OrbitModule.open(p,core);
+            try { dev.starbridge.orbit.OrbitModule.open(p,core); }
+            catch (IllegalStateException refused) { p.displayClientMessage(Component.translatable(feedbackKey(refused)), true); }
             return;
         }
         open(p,core,Component.empty());

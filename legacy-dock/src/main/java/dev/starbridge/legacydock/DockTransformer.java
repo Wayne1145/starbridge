@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * Expands the original powered scan only when the adjacent monitoring station upgrades the machine, lets crewed
  * rockets fly between a station and any world Advanced Rocketry can reach, not only the ones it lists, and keeps
- * a station in orbit of such a world when the save is loaded.
+ * a station in orbit of such a world when the save is loaded. It spares monsters that need no air the damage of a vacuum.
  *
  * <p>It also corrects what the pilot sees: their own rocket and seat, the name and look of worlds that Advanced
  * Rocketry does not list, and Galacticraft's destination map.
@@ -27,12 +27,14 @@ public final class DockTransformer implements IClassTransformer {
     private static final List<String> MAPS=Arrays.asList(
         "micdoodle8.mods.galacticraft.core.client.gui.screen.GuiCelestialSelection",
         "galaxyspace.core.client.gui.screen.GSGuiCelestialSelection");
+    private static final String AIR="zmaster587.advancedRocketry.atmosphere.AtmosphereNeedsSuit";
     private static final String ENTITY="net.minecraft.entity.Entity";
     private static final String HOOK="dev/starbridge/legacydock/DockBridge";
     private static final String BUF="Lio/netty/buffer/ByteBuf;";
     @Override public byte[] transform(String raw,String name,byte[] input) {
         if (input!=null&&ENTITY.equals(name)) return saveRidden(input);
         if (input!=null&&ROCKET.equals(name)) return openLaunches(input);
+        if (input!=null&&AIR.equals(name)) return spareMonsters(input);
         if (input!=null&&WORLDS.replace('/','.').equals(name)) return keepOrbits(input);
         if (input!=null&&STATION.equals(name)) return showWorld(name,input,"setOrbitingBody",1);
         if (input!=null&&SKY.equals(name)) return showWorld(name,input,"render",5);
@@ -109,6 +111,34 @@ public final class DockTransformer implements IClassTransformer {
             }
         },0);
         if(changed[0]!=1) throw new IllegalStateException("Unsupported Minecraft 1.7.10 class for Starbridge dock: "+ENTITY);
+        return writer.toByteArray();
+    }
+
+    /**
+     * Advanced Rocketry takes over the air of Galacticraft's worlds and hurts every creature without a suit. The monsters
+     * that live there died within seconds of appearing, dungeon bosses included, and their drops slowed the server down.
+     */
+    private static byte[] spareMonsters(byte[] input) {
+        ClassReader reader=new ClassReader(input);
+        ClassWriter writer=new ClassWriter(reader,ClassWriter.COMPUTE_MAXS);
+        final int[] changed=new int[1];
+        reader.accept(new ClassVisitor(Opcodes.ASM5,writer) {
+            @Override public MethodVisitor visitMethod(int access,String method,String descriptor,String signature,String[] exceptions) {
+                MethodVisitor next=super.visitMethod(access,method,descriptor,signature,exceptions);
+                if(!method.equals("isImmune")) return next;
+                return new MethodVisitor(Opcodes.ASM5,next) {
+                    @Override public void visitInsn(int op) {
+                        if(op==Opcodes.IRETURN) {
+                            super.visitVarInsn(Opcodes.ALOAD,1);
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC,HOOK,"needsNoAir","(ZLjava/lang/Object;)Z",false);
+                            changed[0]++;
+                        }
+                        super.visitInsn(op);
+                    }
+                };
+            }
+        },0);
+        if(changed[0]==0) throw new IllegalStateException("Unsupported Advanced Rocketry release for Starbridge dock: "+AIR);
         return writer.toByteArray();
     }
 

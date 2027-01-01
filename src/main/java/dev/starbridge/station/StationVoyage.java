@@ -25,6 +25,9 @@ public final class StationVoyage {
         if (from == null || target == null || from.key().equals(target.key()) || !destination.dimension().equals(target.dimension()))
             throw new IllegalStateException("orbit.starbridge.landing_route_changed");
         if (core.navigationTier() < target.tier()) throw new IllegalStateException("nav.starbridge.state.technology");
+        // Another helm or Advanced Rocketry's warp monitor may have moved the station since this voyage began.
+        var here = StationLink.port(pilot.getServer(), station);
+        if (here != null && !here.key().equals(target.key())) from = here;
         int fare = DriveEconomy.fare(from.fareTo(target), costFactor);
         var energy = core.getCapability(ForgeCapabilities.ENERGY).resolve()
                 .orElseThrow(() -> new IllegalStateException("orbit.starbridge.landing_low_energy"));

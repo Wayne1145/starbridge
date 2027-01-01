@@ -6,7 +6,35 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "starbridge:ship_core"
+          "name": "starbridge:ship_core",
+          "functions": [
+            {
+              "function": "minecraft:copy_nbt",
+              "source": "block_entity",
+              "ops": [
+                {
+                  "source": "CoreId",
+                  "target": "BlockEntityTag.CoreId",
+                  "op": "replace"
+                },
+                {
+                  "source": "NavigationTier",
+                  "target": "BlockEntityTag.NavigationTier",
+                  "op": "replace"
+                },
+                {
+                  "source": "Energy",
+                  "target": "BlockEntityTag.Energy",
+                  "op": "replace"
+                },
+                {
+                  "source": "DriveCapacity",
+                  "target": "BlockEntityTag.DriveCapacity",
+                  "op": "replace"
+                }
+              ]
+            }
+          ]
         }
       ],
       "conditions": [
