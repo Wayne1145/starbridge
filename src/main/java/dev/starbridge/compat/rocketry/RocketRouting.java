@@ -3,6 +3,7 @@ package dev.starbridge.compat.rocketry;
 import dev.starbridge.Starbridge;
 import dev.starbridge.compat.galacticraft.CelestialPort;
 import dev.starbridge.compat.legacy.LegacyContract;
+import dev.starbridge.orbit.LandingGround;
 import dev.starbridge.station.StationLink;
 
 import net.minecraft.core.BlockPos;
@@ -15,7 +16,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
@@ -157,14 +157,14 @@ public final class RocketRouting extends SavedData {
 
     /** Nobody surveyed the places around the site: they must be dry and nearly flat. */
     private static boolean level(ServerLevel ground, BlockPos spot) {
-        int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
-        for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
-            var top = ground.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, spot.offset(x, 0, z));
-            if (top.getY() <= ground.getMinBuildHeight() || !ground.getFluidState(top.below()).isEmpty()) return false;
-            low = Math.min(low, top.getY());
-            high = Math.max(high, top.getY());
+        double low = Double.MAX_VALUE, high = -Double.MAX_VALUE;
+        for (int x = spot.getX() - 3; x <= spot.getX() + 3; x++) for (int z = spot.getZ() - 3; z <= spot.getZ() + 3; z++) {
+            var column = LandingGround.read(ground, ground.getChunk(x >> 4, z >> 4), x, z, new BlockPos.MutableBlockPos());
+            if (column.empty() || column.liquid()) return false;
+            low = Math.min(low, column.top());
+            high = Math.max(high, column.top());
         }
-        return high - low <= 2 && ground.getWorldBorder().isWithinBounds(spot);
+        return high - low <= 3 && ground.getWorldBorder().isWithinBounds(spot);
     }
 
     @Override
