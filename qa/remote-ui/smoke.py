@@ -25,6 +25,7 @@ OPTIONAL = {'extraplanets': 'waiting', 'galaxyspace': 'waiting', 'computercraft'
 PICTURES = {'creative-flight': [f'{number:02d}-{view}' for number, view in enumerate(
                 ['station', *(f'{leg}-{view}' for leg in ('moon', 'mars')
                               for view in ('chart', 'approach', 'site', 'orbit', 'boarded', 'landed', 'returned')),
+                 'reopened-orbit', 'reopened-boarded', 'reopened-landed', 'reopened-returned',
                  'galacticraft-destination', 'galacticraft-moon'], 1)],
             'no-runtime': ['setup-required', 'setup-original-waiting', 'setup-runtime', 'setup-runtime-restored'],
             'original-inventory': ['original-inventory-title', 'original-inventory-creative'],
@@ -47,6 +48,8 @@ JOURNEY = {'creative-flight': [*(action for leg in ('moon', 'mars') for action i
                                    f'Clicked the landing chart of {leg}', 'Clicked orbit.starbridge.touchdown',
                                    f'Boarded the rocket bound for {leg}', f'The rocket left the station for {leg}', f'The rocket left {leg}',
                                    f'Walked back to the helm from {leg}')),
+                               'Reopened the world with the station at Mars, in survival', 'Boarded the rocket bound for reopened',
+                               'The rocket left the station for reopened', 'The rocket left reopened', 'Walked back to the helm from reopened',
                                'Took galacticraftcore:item.spaceship from creative inventory',
                                'Clicked the Moon on the original Galacticraft map'],
            'no-runtime': ['Clicked fml.menu.mods', 'Clicked fml.menu.mods.config',
@@ -111,7 +114,7 @@ def validate(mode, result, actions):
         expected = {'scenario': mode, 'inWorld': False, 'detailOpened': 'galacticraft',
                     'restoredDownloadPrompt': True, 'followedRuntimeAndReturned': True, 'returnedToMods': True}
     elif mode == 'creative-flight':
-        expected = {'creative': True, 'inventoryClose': True, 'flown': ['moon', 'mars'],
+        expected = {'creative': True, 'inventoryClose': True, 'flown': ['moon', 'mars', 'reopened'],
                     'gcRocketLandedOn': 'retrofit:legacy_dim_-28'}
     elif mode == 'original-inventory':
         for listing in ('creative', 'jei'):
@@ -265,7 +268,7 @@ def run_scenario(temp, evidence, fixture, mode):
             launch.insert(1, '-Dretrofit.minecraftHome=' + str(game / 'legacy-launcher'))
         process = subprocess.Popen(launch, cwd=game, stdout=stream, stderr=subprocess.STDOUT, start_new_session=True)
     try:
-        deadline = time.monotonic() + {'main-only': 210, 'garden': 22*60, 'original-inventory': 480, 'creative-flight': 27*60}.get(mode, 360)
+        deadline = time.monotonic() + {'main-only': 210, 'garden': 22*60, 'original-inventory': 480, 'creative-flight': 40*60}.get(mode, 360)
         while time.monotonic() < deadline:
             if process.poll() is not None:
                 raise RuntimeError(f'{mode} exited with {process.returncode} before completing')
@@ -320,6 +323,9 @@ def run_scenario(temp, evidence, fixture, mode):
         (out / 'actions.txt').write_text(actions, 'utf8')
         if mode == 'creative-flight':
             shutil.copyfile(game / 'logs/latest.log', out / 'latest.log')
+            for world in result['worlds']:
+                png(game / f'screenshots/world-{world}.png')
+                shutil.copy2(game / f'screenshots/world-{world}.png', out)
         (out / 'evidence.json').write_text(json.dumps({'scenario': mode, 'screenshots': images, 'source': source, 'originals': originals, 'cleanExit': True}, indent=2) + '\n', 'utf8')
     except Exception as error:
         (out / 'failure.json').write_text(json.dumps({'scenario': mode, 'error': str(error)[:1800]}, indent=2) + '\n', 'utf8')

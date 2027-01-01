@@ -114,6 +114,9 @@ public final class NativeRocket {
         return (boolean) call(original(entity), "isInFlight") || (boolean) call(original(entity), "isInOrbit");
     }
 
+    /** What the rocket's own display says to its pilot. */
+    public static String display(Entity entity) throws ReflectiveOperationException { return String.valueOf(call(original(entity), "getTextOverlay")); }
+
     /** For the report when a flight stalls. */
     public static String describe(Entity entity) throws ReflectiveOperationException {
         Object rocket = original(entity);

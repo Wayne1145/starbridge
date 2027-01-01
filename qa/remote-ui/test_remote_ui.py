@@ -101,7 +101,7 @@ class ClickEvidenceTest(unittest.TestCase):
 
 
 class StationFlightEvidenceTest(unittest.TestCase):
-    result = {'pass': True, 'creative': True, 'inventoryClose': True, 'flown': ['moon', 'mars'],
+    result = {'pass': True, 'creative': True, 'inventoryClose': True, 'flown': ['moon', 'mars', 'reopened'],
               'gcRocketLandedOn': 'retrofit:legacy_dim_-28'}
     actions = smoke.JOURNEY['creative-flight']
 

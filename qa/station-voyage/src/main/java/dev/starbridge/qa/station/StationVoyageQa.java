@@ -14,7 +14,8 @@ import java.util.Map;
 
 /**
  * Dedicated-server check of the station voyage. {@code -Dstarbridge.stationVoyageQa=fly} flies the
- * route and saves; {@code =reopen} starts the saved world again and checks what survived.
+ * route and saves; {@code =reopen} starts the saved world again and checks what survived. {@code =crew} flies
+ * two vulnerable survival players in a world of its own.
  */
 @Mod("starbridgestationvoyageqa")
 public final class StationVoyageQa {
@@ -23,6 +24,7 @@ public final class StationVoyageQa {
     private final String mode = System.getProperty("starbridge.stationVoyageQa", "");
     private final Map<String, Object> proof = new LinkedHashMap<>();
     private final StationFlight flight = new StationFlight(proof);
+    private final CrewVoyage crew = new CrewVoyage(proof);
     private boolean done;
 
     public StationVoyageQa() {
@@ -35,7 +37,12 @@ public final class StationVoyageQa {
         try {
             if (!server.isDedicatedServer() || !Files.exists(MARKER))
                 throw new IllegalStateException("Only runs in a disposable server copy with " + MARKER);
-            if (mode.equals("fly") ? flight.tick(server) : SavedStation.check(server, proof)) finish(server, null);
+            boolean passed = switch (mode) {
+                case "fly" -> flight.tick(server);
+                case "crew" -> crew.tick(server);
+                default -> SavedStation.check(server, proof);
+            };
+            if (passed) finish(server, null);
         } catch (Throwable failure) {
             finish(server, failure);
         }

@@ -37,7 +37,8 @@ import java.util.Map;
 
 /**
  * A creative pilot flies a space station to the Moon and to Mars, and at both rides the native rocket down and back.
- * A Galacticraft rocket then flies from the Earth to the Moon. {@link StationCamp} furnishes the station.
+ * The station then visits every world on the star map for a picture, and the world is closed and opened again with the
+ * station at Mars, where the pilot repeats the ride in survival. A Galacticraft rocket finally flies from the Earth to the Moon. {@link StationCamp} furnishes the station.
  */
 public final class CreativeFlightJourney {
     static final Path MARKER = Path.of("starbridge-creative-flight.fixture");
@@ -50,7 +51,7 @@ public final class CreativeFlightJourney {
     private static final int[][] SITES = {{40, 40}, {120, -80}, {-160, 60}, {200, 200}, {-240, -200}, {0, 300}, {320, 0}, {-60, -340}};
 
     private enum Step {
-        STATION, CHART, PICK, CRUISE, FLIGHT, LANDING, SITE, CONFIRM, ORBIT, WALK, BOARD, IGNITE, DOWN, UP, LEAVE,
+        STATION, CHART, PICK, CRUISE, FLIGHT, LANDING, SITE, CONFIRM, ORBIT, WALK, BOARD, IGNITE, DOWN, UP, LEAVE, TOUR, REOPEN, REOPENED,
         GC_PAD, GC_TAKE, GC_PLACE, GC_BOARD, GC_IGNITE, GC_FLY, GC_SELECT, GC_LAND
     }
 
@@ -60,6 +61,7 @@ public final class CreativeFlightJourney {
     /** {@code mark} is when this step last did something, 0 before that. */
     private static int since, waitUntil, mark, site, knownFor;
     private static boolean gcFlew, inventoryClosed;
+    private static List<String> tour;
 
     private CreativeFlightJourney() {}
 
@@ -137,7 +139,7 @@ public final class CreativeFlightJourney {
             case ORBIT -> {
                 aim(mc, rocket(mc).getBoundingBox().getCenter());
                 if (age < 20) return;
-                shoot(mc, leg.target + "-orbit");
+                shoot(mc, leg.name + "-orbit");
                 next(Step.WALK, ticks, 2);
             }
             // The north-west corner of the pad, between the builder and the tower.
@@ -150,8 +152,8 @@ public final class CreativeFlightJourney {
                         KeyMapping.click(mc.options.keyUse.getKey());
                     }
                 } else if (settled(mc, ticks, 20)) {
-                    HabitatClient.log("Boarded the rocket bound for " + leg.target);
-                    shoot(mc, leg.target + "-boarded");
+                    HabitatClient.log("Boarded the rocket bound for " + leg.name);
+                    shoot(mc, leg.name + "-boarded");
                     next(Step.IGNITE, ticks, 5);
                 }
             }
@@ -160,7 +162,7 @@ public final class CreativeFlightJourney {
                 if (age == 10) jumpKey(mc, false);
                 if (leg.flying) {
                     jumpKey(mc, false);
-                    HabitatClient.log("The rocket left " + (leg.landed.isEmpty() ? "the station for " : "") + leg.target);
+                    HabitatClient.log("The rocket left " + (leg.landed.isEmpty() ? "the station for " : "") + leg.name);
                     next(leg.landed.isEmpty() ? Step.DOWN : Step.UP, ticks, 5);
                 } else if (age == 100) {
                     throw new IllegalStateException("The jump key did not launch the rocket");
@@ -168,26 +170,57 @@ public final class CreativeFlightJourney {
             }
             case DOWN -> {
                 if (leg.landed.isEmpty() || !p.isPassenger() || !settled(mc, ticks, 60)) return;
-                shoot(mc, leg.target + "-landed");
+                shoot(mc, leg.name + "-landed");
                 next(Step.IGNITE, ticks, 5);
             }
             case UP -> {
                 if (leg.returned.isEmpty() || !StationLink.inSpace(mc.level) || !settled(mc, ticks, 60)) return;
-                shoot(mc, leg.target + "-returned");
+                shoot(mc, leg.name + "-returned");
                 next(Step.LEAVE, ticks, 5);
             }
             case LEAVE -> {
                 mc.options.setCameraType(CameraType.FIRST_PERSON);
                 mc.options.keyShift.setDown(p.isPassenger());
                 if (p.isPassenger() || !walk(mc, Vec3.atBottomCenterOf(StationCamp.station.helm().south()), .7)) return;
-                HabitatClient.log("Walked back to the helm from " + leg.target);
-                flown.add(leg.target);
-                observations.put(leg.target, Map.of("clicked", leg.clicked, "site", leg.site, "fare", leg.fare,
-                        "rocketLanded", leg.landed, "rocketReturned", leg.returned));
+                HabitatClient.log("Walked back to the helm from " + leg.name);
+                flown.add(leg.name);
+                observations.put(leg.name, Map.of("clicked", leg.clicked == null ? "" : leg.clicked, "site", leg.site, "fare", leg.fare,
+                        "rocketLanded", leg.landed, "rocketReturned", leg.returned, "health", p.getHealth()));
                 boolean onward = flown.size() < ROUTE.size();
                 StationCamp.leg = onward ? new StationCamp.Leg(ROUTE.get(flown.size())) : null;
-                StationCamp.galacticraft = !onward;
-                next(onward ? Step.CHART : Step.GC_PAD, ticks, 10);
+                StationCamp.galacticraft = flown.size() > ROUTE.size();
+                next(onward ? Step.CHART : StationCamp.galacticraft ? Step.GC_PAD : Step.TOUR, ticks, 10);
+            }
+            case TOUR -> {
+                if (tour == null) {
+                    tour = new ArrayList<>(StationCamp.destinations(mc.getSingleplayerServer()));
+                    tour.remove("mars");
+                    tour.add("mars"); // Last, because the station has to be there when the world is closed.
+                    StationCamp.visit = tour.get(0);
+                }
+                // North over the near edge of the deck, down to the world below.
+                aim(mc, p.getEyePosition().add(0, -.45, -1));
+                if (!StationCamp.visit.equals(StationCamp.visiting)) return;
+                if (mark == 0) mark = ticks;
+                if (ticks - mark < 20) return;
+                HabitatClient.snap(mc, "world-" + StationCamp.visit);
+                int seen = tour.indexOf(StationCamp.visit) + 1;
+                if (seen < tour.size()) StationCamp.visit = tour.get(seen);
+                next(seen < tour.size() ? Step.TOUR : Step.REOPEN, ticks, 2);
+            }
+            case REOPEN -> {
+                observations.put("worlds", new java.util.TreeMap<>(StationCamp.worlds));
+                StationCamp.expectReopening(mc.getSingleplayerServer());
+                next(Step.REOPENED, ticks, 20);
+                mc.level.disconnect(); // What the pause menu's button does.
+                mc.clearLevel(new net.minecraft.client.gui.screens.GenericDirtMessageScreen(net.minecraft.network.chat.Component.translatable("menu.savingLevel")));
+                mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+                mc.createWorldOpenFlows().loadLevel(mc.screen, "Habitat");
+            }
+            case REOPENED -> {
+                if (!StationCamp.reopened || sc != null || !StationLink.inSpace(mc.level) || mc.gameMode.hasInfiniteItems()) return;
+                HabitatClient.log("Reopened the world with the station at Mars, in survival");
+                next(Step.ORBIT, ticks, 40);
             }
             case GC_PAD -> { if (StationCamp.galacticraftReady && mc.level.dimension() == Level.OVERWORLD) next(Step.GC_TAKE, ticks, 40); }
             case GC_TAKE -> { if (take(mc, GC_ROCKET, 4, 4)) next(Step.GC_PLACE, ticks, 8); }
@@ -239,12 +272,22 @@ public final class CreativeFlightJourney {
                     observations.put("flown", flown);
                     observations.put("gcRocketLandedOn", MOON);
                     observations.put("creative", p.isCreative());
+                    observations.put("survivalHits", new java.util.TreeSet<>(StationCamp.hits));
+                    observations.put("slowTicks", new ArrayList<>(StationCamp.slowTicks));
                     observations.put("inventoryClose", inventoryClosed);
                     observations.put("pass", true);
                     Files.writeString(RESULT, new Gson().toJson(observations));
                 }
             }
         }
+    }
+
+    static String stepName() { return step + (StationCamp.leg == null ? "" : " " + StationCamp.leg.name); }
+
+    /** Confirms what the game asks before it opens the saved world. */
+    static void reopening(Minecraft mc) throws Exception {
+        if (step != Step.REOPENED || mc.screen == null) return;
+        for (String key : List.of("selectWorld.backupJoinSkipButton", "gui.proceed", "gui.yes")) if (HabitatClient.click(mc.screen, key)) return;
     }
 
     private static void report(Minecraft mc, Screen sc) throws Exception {
