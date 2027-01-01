@@ -1,5 +1,23 @@
 # Verification log
 
+## 2027-01-01 · What the pilot sees: own rocket, Mars and Galacticraft's map
+
+Hosted run [`53077615608`](https://github.com/Wayne1145/starbridge/actions/runs/53077615608) (`7e585a0`) repeated the whole `creative-flight` journey below and passed; the build of the same commit is [`53077610588`](https://github.com/Wayne1145/starbridge/actions/runs/53077610588). All 17 screenshots were looked at. They show that three display faults of run `52065652793` are gone:
+
+- **Own rocket.** The rocket now stands on the deck or ground with its pilot inside. Before, it was drawn inside the deck below a floating pilot.
+- **Mars.** The rocket's display names "火星" and the ground below the station is red. Before, both were the Earth.
+- **Galacticraft's destination map.** The map is drawn. The test now clicks the Earth, the Moon and the launch button on it instead of setting the Moon in code, and the rocket landed on the Moon. Before, the screenshot showed only the sky. Retrofit drops the map's own projection, which left the whole picture too deep for the modern screen, so players would have seen the same.
+
+All three fixes are in the dock add-on. Its check against Advanced Rocketry 1.4.0-32 now covers seven original classes.
+
+`qa/station-voyage` was repeated with the new add-on on the local dedicated server without Valkyrien Skies. The Moon, home, Mars and the check after a restart passed. Both tests now also check that the pilot sits at the height of the seat after each landing, in a rocket with a tank above the seat.
+
+Run `53075705617` (`47628a9`) flew both round trips but stopped on the destination map because of a mistake in the test. Its first picture in the rocket read "Dest: N/A"; the later ones, and all of run `53077615608`, name the destination. The test puts the chip into the rocket on the server, and the client had probably not heard of it yet; this was not confirmed.
+
+The client log of the passing run has four "Can't keep up" warnings. Three report 2 to 3 seconds; the one at the first departure from the Earth reports 10.7 seconds. The earlier runs did not exceed 4 seconds there, and the cause was not looked into.
+
+Not covered: how worlds other than the Moon and Mars look from a station, where a world gets the closest of Advanced Rocketry's own pictures, seats that are not in the middle of a rocket, several players, and everything listed as not covered below.
+
 ## 2026-12-27 · Station voyage in the graphical client: Moon and Mars
 
 Hosted run [`52065652793`](https://github.com/Wayne1145/starbridge/actions/runs/52065652793) (`076ce65`) passed `creative-flight` in the full pack with Valkyrien Skies 2.4.11 installed; the build of the same commit is [`52065649024`](https://github.com/Wayne1145/starbridge/actions/runs/52065649024). A creative player in a single-player world, driven by simulated mouse and keyboard input, did the following for the Moon and then for Mars:
@@ -21,9 +39,9 @@ Run `52040160953` attempt 1 never opened a game window and tested nothing. Runs 
 
 On January 1, 2027, `qa/station-voyage` was repeated with the same code on a local dedicated server without Valkyrien Skies. It passed the Moon, home and Mars, with the client's packet order for boarding, and the save check after one restart. A first attempt was cut off by the script's default limit of 15 minutes while the rocket was leaving Mars; the full run took about 17 minutes and needs `--limit 1800` on this machine.
 
-Known and not fixed: while you ride a rocket, your own screen draws it too low by a little more than the height of its seat. The test rocket disappeared into the station deck and its pilot seemed to float. Advanced Rocketry shifts the rocket for its own pilot, and Retrofit does not expect that. The flight itself is not affected.
+Known at the time, and fixed in the entry above: while you ride a rocket, your own screen draws it too low by a little more than the height of its seat. The test rocket disappeared into the station deck and its pilot seemed to float. Advanced Rocketry shifts the rocket for its own pilot, and Retrofit does not expect that. The flight itself is not affected.
 
-Two more display faults were seen and not fixed. At Mars the rocket's own display names the destination "Earth" and the view below the station is still the Earth, because Advanced Rocketry does not list Mars; the rocket does land on Mars. The picture of Galacticraft's destination map shows only the sky: the map was open and offered the Moon, which the test selected in code rather than by a click. Whether a player would see the map is not established.
+Two more display faults were seen and are fixed in the entry above. At Mars the rocket's own display names the destination "Earth" and the view below the station is still the Earth, because Advanced Rocketry does not list Mars; the rocket does land on Mars. The picture of Galacticraft's destination map shows only the sky: the map was open and offered the Moon, which the test selected in code rather than by a click. Whether a player would see the map is not established.
 
 Not covered: survival mode and breathing on the surface, several players, real mouse and keyboard, launching and building a station by hand, navigation calibration, station power, random orbit events, and leaving and reopening a single-player world with a station at Mars. The test provides the station, the assembled rocket, its fuel and the helm's energy. The `FactoryTrial` in `qa/native-fuel` now uses the package with test fixtures and compiles, but was not run: it starts a client on the local desktop, and its later steps still wait for the old shipyard screen that new rockets no longer open.
 
