@@ -38,7 +38,8 @@ import java.util.Map;
 /**
  * A creative pilot flies a space station to the Moon and to Mars, and at both rides the native rocket down and back.
  * The station then visits every world on the star map for a picture, and the world is closed and opened again with the
- * station at Mars, where the pilot repeats the ride in survival. A Galacticraft rocket finally flies from the Earth to the Moon. {@link StationCamp} furnishes the station.
+ * station at Mars, where the pilot repeats the ride in survival. A Galacticraft rocket finally flies from the Earth to the Moon.
+ * {@link StationCamp} furnishes the station.
  */
 public final class CreativeFlightJourney {
     static final Path MARKER = Path.of("starbridge-creative-flight.fixture");
@@ -213,7 +214,8 @@ public final class CreativeFlightJourney {
                 StationCamp.expectReopening(mc.getSingleplayerServer());
                 next(Step.REOPENED, ticks, 20);
                 mc.level.disconnect(); // What the pause menu's button does.
-                mc.clearLevel(new net.minecraft.client.gui.screens.GenericDirtMessageScreen(net.minecraft.network.chat.Component.translatable("menu.savingLevel")));
+                mc.clearLevel(new net.minecraft.client.gui.screens.GenericDirtMessageScreen(
+                        net.minecraft.network.chat.Component.translatable("menu.savingLevel")));
                 mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
                 mc.createWorldOpenFlows().loadLevel(mc.screen, "Habitat");
             }

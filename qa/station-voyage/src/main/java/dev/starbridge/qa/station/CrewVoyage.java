@@ -118,11 +118,23 @@ double apart = Math.max(Math.abs(captain.getX() - mate.getX()), Math.abs(captain
                 launch(captain);
                 next(Step.CAPTAIN_UP, server);
             }
-            case CAPTAIN_UP -> { if (aboard(captain)) { proof.put("captainDockedAt", where(captain)); onPad(captain, 5); toHelm(captain); next(Step.TO_MARS, server); } }
-            case TO_MARS -> { if (departed(age, "mars") && age > 200) { left = captain.blockPosition(); leave(server, captain); next(Step.CAPTAIN_GONE, server); } }
+            case CAPTAIN_UP -> {
+                if (!aboard(captain)) return false;
+                proof.put("captainDockedAt", where(captain));
+                onPad(captain, 5);
+                toHelm(captain);
+                next(Step.TO_MARS, server);
+            }
+            case TO_MARS -> {
+                if (!departed(age, "mars") || age <= 200) return false;
+                left = captain.blockPosition();
+                leave(server, captain);
+                next(Step.CAPTAIN_GONE, server);
+            }
             case CAPTAIN_GONE -> {
                 if (age < 100) return false;
-                proof.put("voyageWithoutCaptain", String.valueOf(CoreRegistry.find(station.ship()).map(OrbitModule::status).orElse(Map.of("helm", "not loaded"))));
+                proof.put("voyageWithoutCaptain", String.valueOf(CoreRegistry.find(station.ship()).map(OrbitModule::status)
+                        .orElse(Map.of("helm", "not loaded"))));
                 captain = join(server, "StationCaptain");
                 require(captain.level() == space && captain.blockPosition().equals(left), "The captain came back at " + where(captain));
                 next(Step.MARS_ORBIT, server);
@@ -214,7 +226,8 @@ double apart = Math.max(Math.abs(captain.getX() - mate.getX()), Math.abs(captain
             var pad = new ItemStack(dock);
             captain.setItemInHand(InteractionHand.MAIN_HAND, pad);
             var floor = station.helm().south(z).below();
-            pad.useOn(new UseOnContext(captain, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(floor).add(0, .5, 0), Direction.UP, floor, false)));
+            var hit = new BlockHitResult(Vec3.atCenterOf(floor).add(0, .5, 0), Direction.UP, floor, false);
+            pad.useOn(new UseOnContext(captain, InteractionHand.MAIN_HAND, hit));
             require(space.getBlockState(station.helm().south(z)).is(dock), "The docking pad was not placed");
         }
         proof.put("dockingPads", station.dockingPads());

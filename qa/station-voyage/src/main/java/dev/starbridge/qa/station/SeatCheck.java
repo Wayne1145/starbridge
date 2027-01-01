@@ -44,7 +44,8 @@ final class SeatCheck {
     boolean tick(MinecraftServer server) throws Exception {
         var level = server.overworld();
         if (since < 0) {
-            BlockPos.betweenClosed(DECK.offset(-9, -1, -9), DECK.offset(9, -1, 9)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState()));
+            BlockPos.betweenClosed(DECK.offset(-9, -1, -9), DECK.offset(9, -1, 9))
+                    .forEach(pos -> level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState()));
             for (var type : ForgeRegistries.ENTITY_TYPES) {
                 var entity = type.create(level);
                 if (entity != null && entity.getClass().getName().startsWith("retrofit.") && vehicle(original(entity))) waiting.add(type.toString());
@@ -75,7 +76,8 @@ final class SeatCheck {
             }
             case 60 -> {
                 var saved = vehicle.saveWithoutId(new CompoundTag());
-                proof.put(name + " before", "seated " + (player.getVehicle() == vehicle) + " fuel " + fuel(vehicle) + " saved " + saved.getCompound("legacy").size());
+                proof.put(name + " before", "seated " + (player.getVehicle() == vehicle) + " fuel " + fuel(vehicle)
+                        + " saved " + saved.getCompound("legacy").size());
                 CrewVoyage.leave(server, player);
             }
             case 80 -> player = CrewVoyage.join(server, "StationGuest");

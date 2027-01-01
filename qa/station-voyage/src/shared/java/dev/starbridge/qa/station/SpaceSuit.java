@@ -29,7 +29,8 @@ public final class SpaceSuit {
         var stack = realm.loadClass("net.minecraft.item.ItemStack");
         var make = stack.getConstructor(realm.loadClass("net.minecraft.item.Item"), int.class, int.class);
         var stats = realm.loadClass("micdoodle8.mods.galacticraft.core.entities.player.GCPlayerStats");
-        Object slots = stats.getField("extendedInventory").get(stats.getMethod("get", realm.loadClass("net.minecraft.entity.player.EntityPlayerMP")).invoke(null, mirror));
+        var original = realm.loadClass("net.minecraft.entity.player.EntityPlayerMP");
+        Object slots = stats.getField("extendedInventory").get(stats.getMethod("get", original).invoke(null, mirror));
         var put = slots.getClass().getMethod("func_70299_a", int.class, stack);
         var items = realm.loadClass("micdoodle8.mods.galacticraft.core.items.GCItems");
         String[] gear = {"oxMask", "oxygenGear", "oxTankHeavy", "oxTankHeavy"};
@@ -53,7 +54,8 @@ public final class SpaceSuit {
         var found = new ArrayList<String>();
         found.add(recipes.size() + " recipes");
         for (Object recipe : recipes) for (Object out : (List<?>) call(recipe, "getOutput"))
-            if (String.valueOf(out).toLowerCase(java.util.Locale.ROOT).contains("suit")) found.add(call(recipe, "getIngredients") + " -> " + out + call(out, "func_77978_p"));
+            if (String.valueOf(out).toLowerCase(java.util.Locale.ROOT).contains("suit"))
+                found.add(call(recipe, "getIngredients") + " -> " + out + call(out, "func_77978_p"));
         return found;
     }
 }
