@@ -73,6 +73,8 @@ public final class NativeRocket {
         call(original(entity), "addFuelAmount", call(original(entity), "getFuelCapacity"));
     }
 
+    static int fuel(Entity entity) throws ReflectiveOperationException { return (int) call(original(entity), "getFuelAmount"); }
+
     private static void insertChip(Object rocket, int station) throws ReflectiveOperationException {
         var loader = LegacyContract.retrofitGameLoader();
         Object item = loader.loadClass("zmaster587.advancedRocketry.api.AdvancedRocketryItems").getField("itemSpaceStationChip").get(null);
@@ -97,6 +99,12 @@ public final class NativeRocket {
         byte click = (byte) Arrays.stream(packets).map(String::valueOf).toList().indexOf("SENDINTERACT");
         pilot.interactOn(entity, InteractionHand.MAIN_HAND);
         call(original(entity), "useNetworkData", rider, null, click, null);
+    }
+
+    /** What the packet of a docking pad's button in the rocket's own window does; that window numbers the pads from 76. */
+    static void choosePad(Entity entity, ServerPlayer pilot, int pad) throws ReflectiveOperationException {
+        Object rider = Class.forName("retrofit.forge.world.LegacyPlayers").getMethod("mirror", Player.class, boolean.class).invoke(null, pilot, true);
+        call(original(entity), "useNetworkData", rider, null, (byte) (76 + pad), null);
     }
 
     /** The seat is the third block up; the original puts its pilot a quarter of a block below the seat's floor. */

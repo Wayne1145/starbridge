@@ -12,12 +12,18 @@ import dev.starbridge.station.StationLink;
 import dev.starbridge.voyage.Voyages;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
@@ -43,7 +49,7 @@ final class CrewVoyage {
     private int since, site;
     private ServerLevel space;
     private TestStation station;
-    private BlockPos secondPad;
+    private BlockPos secondPad, left;
     private ServerPlayer captain, mate, guest;
     private boolean asked;
 
@@ -75,18 +81,20 @@ final class CrewVoyage {
                 server.getPlayerList().remove(guest);
                 next(Step.TO_MOON, server);
             }
-            case TO_MOON -> { if (departed(age, "moon") && age > 200) { leave(server, mate); next(Step.MATE_GONE, server); } }
+            case TO_MOON -> { if (departed(age, "moon") && age > 200) { left = mate.blockPosition(); leave(server, mate); next(Step.MATE_GONE, server); } }
             case MATE_GONE -> {
                 if (age < 100) return false;
                 mate = join(server, "StationMate");
-                require(mate.level() == space && mate.blockPosition().equals(station.helm().offset(-2, 0, 1)), "The mate came back at " + where(mate));
+                require(mate.level() == space && mate.blockPosition().equals(left), "The mate came back at " + where(mate));
                 next(Step.MOON_ORBIT, server);
             }
             case MOON_ORBIT -> { if (arrived(server, age, "moon")) next(Step.CHIPS, server); }
             case CHIPS -> {
                 if (age == 45) board(captain);
+                if (age == 48) NativeRocket.choosePad(captain.getVehicle(), captain, 0);
                 if (age == 50) launch(captain);
                 if (age == 55) board(mate);
+                if (age == 150) NativeRocket.choosePad(mate.getVehicle(), mate, 1);
                 if (age == 160) { launch(mate); next(Step.DOWN, server); }
             }
             case DOWN -> {
@@ -95,25 +103,42 @@ final class CrewVoyage {
 double apart = Math.max(Math.abs(captain.getX() - mate.getX()), Math.abs(captain.getZ() - mate.getZ()));
                 require(apart > 6, "The rockets landed on top of each other: " + proof.get("moonLandings"));
                 for (var rider : List.of(captain, mate)) NativeRocket.refuel(rider.getVehicle());
-                mate.stopRiding();
+                leave(server, mate); // In the seat of a parked rocket, which has to come back with its pilot.
                 next(Step.WALK, server);
             }
             case WALK -> {
+                if (age == 60) mate = join(server, "StationMate");
+                if (age == 100) {
+                    proof.put("rejoinedInParkedRocket", where(mate));
+                    require(mate.isPassenger() && NativeRocket.fuel(mate.getVehicle()) > 3_000, "The parked rocket was lost: " + where(mate));
+                    mate.stopRiding();
+                }
                 if (age < 300) return false;
                 proof.put("moonHealth", List.of(captain.getHealth(), mate.getHealth()));
                 launch(captain);
                 next(Step.CAPTAIN_UP, server);
             }
-            case CAPTAIN_UP -> { if (aboard(captain)) { proof.put("captainDockedAt", where(captain)); toHelm(captain); next(Step.TO_MARS, server); } }
-            case TO_MARS -> { if (departed(age, "mars") && age > 200) { leave(server, captain); next(Step.CAPTAIN_GONE, server); } }
+            case CAPTAIN_UP -> { if (aboard(captain)) { proof.put("captainDockedAt", where(captain)); onPad(captain, 5); toHelm(captain); next(Step.TO_MARS, server); } }
+            case TO_MARS -> { if (departed(age, "mars") && age > 200) { left = captain.blockPosition(); leave(server, captain); next(Step.CAPTAIN_GONE, server); } }
             case CAPTAIN_GONE -> {
                 if (age < 100) return false;
                 proof.put("voyageWithoutCaptain", String.valueOf(CoreRegistry.find(station.ship()).map(OrbitModule::status).orElse(Map.of("helm", "not loaded"))));
                 captain = join(server, "StationCaptain");
-                require(captain.level() == space && captain.blockPosition().equals(station.helm().south()), "The captain came back at " + where(captain));
+                require(captain.level() == space && captain.blockPosition().equals(left), "The captain came back at " + where(captain));
                 next(Step.MARS_ORBIT, server);
             }
-            case MARS_ORBIT -> { if (departed(age, "mars") && arrived(server, age, "mars")) next(Step.MATE_FOLLOWS, server); }
+            case MARS_ORBIT -> {
+                if (!asked) { // The voyage waited for its captain, who opens the helm and lets it cruise on.
+                    require(age < 600, "The deck did not load for the returning captain");
+                    if (age < 40 || CoreRegistry.find(station.ship()).isEmpty()) return false;
+                    proof.put("voyageForReturningCaptain", OrbitModule.status(core()).toString());
+                    require(OrbitModule.active(core()), "The voyage was lost while its captain was away");
+                    OrbitModule.open(captain, core());
+                    StationFlight.send(captain, station.ship(), OrbitWire.Action.CRUISE, StationFlight.SITES[0]);
+                    asked = true;
+                }
+                if (arrived(server, age, "mars")) next(Step.MATE_FOLLOWS, server);
+            }
             case MATE_FOLLOWS -> { // The station is at another planet now. Whatever the rocket answers, its pilot must not be lost.
                 if (age == 5) board(mate);
                 if (age < 20) return false;
@@ -136,6 +161,7 @@ double apart = Math.max(Math.abs(captain.getX() - mate.getX()), Math.abs(captain
             case MATE_UP -> {
                 if (!aboard(mate)) return false;
                 proof.put("mateDockedAt", where(mate));
+                onPad(mate, 9);
                 proof.put("rocketsOnStation", NativeRocket.in(space).stream().map(rocket -> rocket.position().toString()).toList());
                 require(NativeRocket.in(space).size() == 2, "Expected both rockets on the station: " + proof.get("rocketsOnStation"));
                 next(Step.LAST_CHIPS, server);
@@ -155,9 +181,8 @@ double apart = Math.max(Math.abs(captain.getX() - mate.getX()), Math.abs(captain
                 next(Step.LAST_LANDING, server);
             }
             case LAST_LANDING -> {
-                if (mate.isPassenger() && NativeRocket.flying(mate.getVehicle())) return false;
-                require(mate.isPassenger(), "The mate fell out of the rocket: " + where(mate));
-                if (age < 300) return false;
+                require(mate.isPassenger() && NativeRocket.fuel(mate.getVehicle()) > 0, "The flying rocket was lost: " + where(mate));
+                if (!landed(mate, "mars") || mate.getY() > 256) return false;
                 proof.put("lastLanding", where(mate));
                 proof.put("health", List.of(captain.getHealth(), mate.getHealth()));
                 return true;
@@ -184,7 +209,15 @@ double apart = Math.max(Math.abs(captain.getX() - mate.getX()), Math.abs(captain
         secondPad = station.pad().north(9);
         var dock = BuiltInRegistries.BLOCK.entrySet().stream().filter(entry -> entry.getKey().location().getNamespace().equals("advancedrocketry")
                 && entry.getKey().location().getPath().toLowerCase(java.util.Locale.ROOT).contains("dockingpad")).findFirst().orElseThrow().getValue();
-        for (int z : new int[] {5, 9}) space.setBlockAndUpdate(station.helm().south(z), dock.defaultBlockState());
+        for (int z : new int[] {5, 9}) { // Placed by hand, because the original pad reports to its station when it is placed.
+            captain.teleportTo(space, station.helm().getX() + 1.5, station.helm().getY(), station.helm().getZ() + z + .5, 90, 60);
+            var pad = new ItemStack(dock);
+            captain.setItemInHand(InteractionHand.MAIN_HAND, pad);
+            var floor = station.helm().south(z).below();
+            pad.useOn(new UseOnContext(captain, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(floor).add(0, .5, 0), Direction.UP, floor, false)));
+            require(space.getBlockState(station.helm().south(z)).is(dock), "The docking pad was not placed");
+        }
+        proof.put("dockingPads", station.dockingPads());
         toHelm(captain);
         mate.teleportTo(space, station.helm().getX() - 1.5, station.helm().getY(), station.helm().getZ() + 1.5, 180, 0);
         guest.teleportTo(space, station.helm().getX() - 1.5, station.helm().getY(), station.helm().getZ() + 3.5, 180, 0);
@@ -279,6 +312,11 @@ double apart = Math.max(Math.abs(captain.getX() - mate.getX()), Math.abs(captain
         require(station.carries(rocket.getX(), rocket.getY(), rocket.getZ()), "The rocket came back to " + rocket.position() + ", not to the deck");
         NativeRocket.refuel(rocket);
         return true;
+    }
+
+    private void onPad(ServerPlayer player, int south) {
+        var pad = Vec3.atBottomCenterOf(station.helm().south(south));
+        require(pad.distanceTo(player.getVehicle().position()) < 3, "The rocket is not on the docking pad its pilot chose: " + where(player));
     }
 
     private static String where(ServerPlayer player) {

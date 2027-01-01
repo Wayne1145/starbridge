@@ -8,6 +8,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityTravelToDimensionEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -32,6 +33,9 @@ import static dev.starbridge.compat.legacy.LegacyContract.invoke;
  * <p>The crew also has to keep that seat when a rocket changes worlds. Advanced Rocketry seats the player object it knew before
  * the move in the arriving rocket, but Retrofit gives the player a new one in each world. Nobody then seats the real
  * player, who falls from orbit height while the rocket lands without them.
+ *
+ * <p>A player who left the game in the seat comes back with the rocket. If the rocket ticks before Retrofit has updated
+ * the player, it finds its original seat empty and drops them.
  */
 public final class RocketRiders {
     /** The arriving rocket appears once its chunk has loaded, usually within two seconds. */
@@ -49,6 +53,7 @@ public final class RocketRiders {
         if (!ModList.get().isLoaded("retrofit")) return;
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, RocketRiders::click);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, RocketRiders::leave);
+        MinecraftForge.EVENT_BUS.addListener(RocketRiders::join);
         // Advanced Rocketry seats its player in Retrofit's handler of this same event, at normal priority.
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, RocketRiders::tick);
         MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
@@ -77,6 +82,16 @@ public final class RocketRiders {
             }
             return true;
         });
+    }
+
+    private static void join(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.getVehicle() == null) return;
+        try {
+            Object rocket = OriginalRocketApi.rocket(player.getVehicle());
+            if (rocket != null) invoke(ENTITY_MOUNT, invoke(PLAYER_MIRROR, null, player, true), rocket);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+            warn(player, failure);
+        }
     }
 
     private static void leave(EntityTravelToDimensionEvent event) {

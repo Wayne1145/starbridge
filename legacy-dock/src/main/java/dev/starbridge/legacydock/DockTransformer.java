@@ -87,6 +87,8 @@ public final class DockTransformer implements IClassTransformer {
      * silently grounds every crewed rocket bound for an original world other than the Moon.
      * The rocket also names such a world on its display and seats its pilot at the height of the seat. Retrofit asks for
      * that height but not for the original seat position, and by default gets three quarters of the rocket's height.
+     * A player who leaves the game in the seat takes the rocket along. Retrofit saves it with the 1.7.10 method that
+     * writes nothing for an entity with a rider, so the rocket came back without hull, fuel and chip.
      */
     private static byte[] openLaunches(byte[] input) {
         ClassReader reader=new ClassReader(input);
@@ -106,10 +108,18 @@ public final class DockTransformer implements IClassTransformer {
                 height.visitInsn(Opcodes.DRETURN);
                 height.visitMaxs(0,0);
                 height.visitEnd();
+                MethodVisitor save=super.visitMethod(Opcodes.ACC_PUBLIC,"func_70039_c","(Lnet/minecraft/nbt/NBTTagCompound;)Z",null,null);
+                save.visitCode();
+                save.visitVarInsn(Opcodes.ALOAD,0);
+                save.visitVarInsn(Opcodes.ALOAD,1);
+                save.visitMethodInsn(Opcodes.INVOKEVIRTUAL,ROCKET.replace('.','/'),"func_98035_c","(Lnet/minecraft/nbt/NBTTagCompound;)Z",false);
+                save.visitInsn(Opcodes.IRETURN);
+                save.visitMaxs(0,0);
+                save.visitEnd();
                 super.visitEnd();
             }
             @Override public MethodVisitor visitMethod(int access,String method,String descriptor,String signature,String[] exceptions) {
-                if(method.equals("func_70042_X")) throw new IllegalStateException("Unsupported Advanced Rocketry release for Starbridge dock: "+ROCKET);
+                if(method.equals("func_70042_X")||method.equals("func_70039_c")) throw new IllegalStateException("Unsupported Advanced Rocketry release for Starbridge dock: "+ROCKET);
                 MethodVisitor next=super.visitMethod(access,method,descriptor,signature,exceptions);
                 if(method.equals("getTextOverlay")) return new ShownWorld(next,changed,2);
                 if(!method.equals("launch")||!descriptor.equals("()V")) return next;
