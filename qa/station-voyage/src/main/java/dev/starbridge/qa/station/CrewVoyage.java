@@ -85,14 +85,15 @@ final class CrewVoyage {
             case MOON_ORBIT -> { if (arrived(server, age, "moon")) next(Step.CHIPS, server); }
             case CHIPS -> {
                 if (age == 45) board(captain);
-                if (age == 50) NativeRocket.launch(captain.getVehicle());
+                if (age == 50) launch(captain);
                 if (age == 55) board(mate);
-                if (age == 160) { NativeRocket.launch(mate.getVehicle()); next(Step.DOWN, server); }
+                if (age == 160) { launch(mate); next(Step.DOWN, server); }
             }
             case DOWN -> {
                 if (!landed(captain, "moon") | !landed(mate, "moon")) return false;
                 proof.put("moonLandings", List.of(where(captain), where(mate)));
-                proof.put("moonRocketsOverlap", captain.getVehicle().getBoundingBox().deflate(.1).intersects(mate.getVehicle().getBoundingBox()));
+double apart = Math.max(Math.abs(captain.getX() - mate.getX()), Math.abs(captain.getZ() - mate.getZ()));
+                require(apart > 6, "The rockets landed on top of each other: " + proof.get("moonLandings"));
                 for (var rider : List.of(captain, mate)) NativeRocket.refuel(rider.getVehicle());
                 mate.stopRiding();
                 next(Step.WALK, server);
@@ -100,7 +101,7 @@ final class CrewVoyage {
             case WALK -> {
                 if (age < 300) return false;
                 proof.put("moonHealth", List.of(captain.getHealth(), mate.getHealth()));
-                NativeRocket.launch(captain.getVehicle());
+                launch(captain);
                 next(Step.CAPTAIN_UP, server);
             }
             case CAPTAIN_UP -> { if (aboard(captain)) { proof.put("captainDockedAt", where(captain)); toHelm(captain); next(Step.TO_MARS, server); } }
@@ -116,8 +117,9 @@ final class CrewVoyage {
             case MATE_FOLLOWS -> { // The station is at another planet now. Whatever the rocket answers, its pilot must not be lost.
                 if (age == 5) board(mate);
                 if (age < 20) return false;
+                require(mate.isPassenger(), "The mate did not get into the rocket on the Moon");
                 try {
-                    NativeRocket.launch(mate.getVehicle());
+                    launch(mate);
                     proof.put("moonToStationAtMars", "launched");
                     next(Step.MATE_UP, server);
                 } catch (IllegalStateException refusal) {
@@ -128,7 +130,7 @@ final class CrewVoyage {
             case FETCH -> { if (departed(age, "moon")) next(Step.FETCH_ORBIT, server); }
             case FETCH_ORBIT -> {
                 if (!arrived(server, age, "moon")) return false;
-                NativeRocket.launch(mate.getVehicle());
+                launch(mate);
                 next(Step.MATE_UP, server);
             }
             case MATE_UP -> {
@@ -138,7 +140,7 @@ final class CrewVoyage {
                 require(NativeRocket.in(space).size() == 2, "Expected both rockets on the station: " + proof.get("rocketsOnStation"));
                 next(Step.LAST_CHIPS, server);
             }
-            case LAST_CHIPS -> { if (age == 45) { NativeRocket.launch(mate.getVehicle()); next(Step.LAST_DOWN, server); } }
+            case LAST_CHIPS -> { if (age == 45) { launch(mate); next(Step.LAST_DOWN, server); } }
             case LAST_DOWN -> { // Leaves while the rocket is on its way down.
                 if (mate.level() == space || !NativeRocket.flying(mate.getVehicle()) || mate.getY() > 700) return false;
                 proof.put("leftServerAt", where(mate));
@@ -251,11 +253,16 @@ final class CrewVoyage {
         return false;
     }
 
+    /** The bridge seats a player a tick after the click, so the seat is checked here. */
+    private static void launch(ServerPlayer player) throws ReflectiveOperationException {
+        require(player.isPassenger(), player.getScoreboardName() + " did not get into the rocket");
+        NativeRocket.launch(player.getVehicle());
+    }
+
     private void board(ServerPlayer player) throws ReflectiveOperationException {
         for (Entity rocket : NativeRocket.in(player.serverLevel())) {
             if (rocket.isVehicle() || NativeRocket.flying(rocket)) continue;
             NativeRocket.board(rocket, player);
-            require(player.getVehicle() == rocket, player.getScoreboardName() + " did not get into the rocket");
             return;
         }
         throw new IllegalStateException("No free rocket for " + where(player));

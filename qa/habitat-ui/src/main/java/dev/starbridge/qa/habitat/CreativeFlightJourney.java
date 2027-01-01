@@ -193,7 +193,7 @@ public final class CreativeFlightJourney {
             }
             case TOUR -> {
                 if (tour == null) {
-                    tour = new ArrayList<>(StationCamp.destinations(mc.getSingleplayerServer()));
+                    tour = new ArrayList<>(mc.getSingleplayerServer().submit(() -> StationCamp.destinations(mc.getSingleplayerServer())).join());
                     tour.remove("mars");
                     tour.add("mars"); // Last, because the station has to be there when the world is closed.
                     StationCamp.visit = tour.get(0);

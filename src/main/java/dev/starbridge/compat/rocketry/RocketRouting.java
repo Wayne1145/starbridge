@@ -1,22 +1,30 @@
 package dev.starbridge.compat.rocketry;
 
 import dev.starbridge.Starbridge;
+import dev.starbridge.compat.galacticraft.CelestialPort;
 import dev.starbridge.compat.legacy.LegacyContract;
 import dev.starbridge.station.StationLink;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static dev.starbridge.compat.legacy.LegacyApis.*;
@@ -30,10 +38,18 @@ import static dev.starbridge.compat.legacy.LegacyContract.invoke;
  * world. When a station arrives in a new orbit, its pilot chooses a landing site on the helm's
  * landing chart; this class stores it and writes it into the chips of the station's parked
  * rockets.</p>
+ *
+ * <p>The crew of one station shares that site. A rocket that finds another one there lands beside it, because a
+ * rocket below another one cannot take off.</p>
  */
 public final class RocketRouting extends SavedData {
     private static final String NAME = "starbridge_rocket_sites";
     private static final int PERIOD = 20;
+    /** From one landed rocket to the next: the surveyed footprint and room to walk between them. */
+    static final int APART = 9;
+    /** Keeps the ground below loaded while a rocket climbs, so that the rockets standing there are known. */
+    private static final TicketType<ChunkPos> TICKET =
+            TicketType.create("starbridge_rocket_site", Comparator.comparingLong(ChunkPos::toLong), 3 * PERIOD);
     private final Map<Long, BlockPos> sites = new HashMap<>();
     private static boolean warned;
 
@@ -67,12 +83,13 @@ public final class RocketRouting extends SavedData {
         var server = event.getServer();
         var data = get(server);
         if (data.sites.isEmpty()) return;
+        var chosen = new ArrayList<GlobalPos>();
         for (ServerLevel level : server.getAllLevels()) {
             if (!StationLink.inSpace(level)) continue;
             for (Entity entity : level.getAllEntities()) {
                 if (!OriginalRocketApi.CARRIER.equals(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()))) continue;
                 try {
-                    data.aim(entity);
+                    data.aim(entity, chosen);
                 } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
                     if (!warned) {
                         warned = true;
@@ -83,9 +100,9 @@ public final class RocketRouting extends SavedData {
         }
     }
 
-    private void aim(Entity carrier) throws ReflectiveOperationException {
+    private void aim(Entity carrier, List<GlobalPos> chosen) throws ReflectiveOperationException {
         Object rocket = OriginalRocketApi.rocket(carrier);
-        if (rocket == null || (boolean) invoke(ROCKET_IN_FLIGHT, rocket)) return;
+        if (rocket == null || (boolean) invoke(ROCKET_IN_ORBIT, rocket)) return;
         Object computer = invoke(STORAGE_GUIDANCE, LegacyContract.get(ROCKET_STORAGE, rocket));
         if (computer == null) return;
         Object chip = invoke(GUIDANCE_SLOT, computer, 0);
@@ -96,7 +113,58 @@ public final class RocketRouting extends SavedData {
         if (station == null || (long) invoke(STATION_CHIP_ID, null, chip) != station.id()) return;
         BlockPos site = sites.get(key(station.id(), station.orbiting()));
         if (site == null) return;
+        if ((boolean) invoke(ROCKET_IN_FLIGHT, rocket)) {
+            site = spot(carrier, station.orbiting(), site, chosen);
+            if (site == null) return;
+        }
         invoke(STATION_CHIP_TAKEOFF, item, chip, site.getX() + .5f, (float) site.getY(), site.getZ() + .5f, station.orbiting());
+    }
+
+    /** Where the climbing {@code carrier} can land at {@code site} or next to it; null while the ground is still loading. */
+    private static BlockPos spot(Entity carrier, int world, BlockPos site, List<GlobalPos> chosen) {
+        ServerLevel ground = null;
+        for (ServerLevel level : carrier.getServer().getAllLevels())
+            if (CelestialPort.legacyId(level.dimension()).orElse(Integer.MIN_VALUE) == world) ground = level;
+        if (ground == null) return site;
+        var middle = new ChunkPos(site);
+        ground.getChunkSource().addRegionTicket(TICKET, middle, 3, middle);
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++)
+            if (!ground.hasChunk(middle.x + x, middle.z + z) || !ground.areEntitiesLoaded(ChunkPos.asLong(middle.x + x, middle.z + z))) return null;
+        var taken = new ArrayList<BlockPos>();
+        for (var other : chosen) if (other.dimension() == ground.dimension()) taken.add(other.pos());
+        for (Entity other : ground.getAllEntities())
+            if (OriginalRocketApi.CARRIER.equals(ForgeRegistries.ENTITY_TYPES.getKey(other.getType()))) taken.add(other.blockPosition());
+        for (BlockPos spot : spots(site)) {
+            if (taken.stream().anyMatch(other -> blocks(other, spot)) || !spot.equals(site) && !level(ground, spot)) continue;
+            chosen.add(GlobalPos.of(ground.dimension(), spot));
+            return spot;
+        }
+        return site;
+    }
+
+    /** The site itself, then the places around it, nearest first. */
+    static List<BlockPos> spots(BlockPos site) {
+        var spots = new ArrayList<BlockPos>();
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) spots.add(site.offset(x * APART, 0, z * APART));
+        spots.sort(Comparator.comparingDouble(spot -> spot.distSqr(site)));
+        return spots;
+    }
+
+    /** Whether a rocket at {@code other} is in the way of one landing at {@code spot}, at any height. */
+    static boolean blocks(BlockPos other, BlockPos spot) {
+        return Math.abs(other.getX() - spot.getX()) < APART && Math.abs(other.getZ() - spot.getZ()) < APART;
+    }
+
+    /** Nobody surveyed the places around the site: they must be dry and nearly flat. */
+    private static boolean level(ServerLevel ground, BlockPos spot) {
+        int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+        for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
+            var top = ground.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, spot.offset(x, 0, z));
+            if (top.getY() <= ground.getMinBuildHeight() || !ground.getFluidState(top.below()).isEmpty()) return false;
+            low = Math.min(low, top.getY());
+            high = Math.max(high, top.getY());
+        }
+        return high - low <= 2 && ground.getWorldBorder().isWithinBounds(spot);
     }
 
     @Override
