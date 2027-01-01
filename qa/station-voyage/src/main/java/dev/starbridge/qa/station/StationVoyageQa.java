@@ -15,7 +15,8 @@ import java.util.Map;
 /**
  * Dedicated-server check of the station voyage. {@code -Dstarbridge.stationVoyageQa=fly} flies the
  * route and saves; {@code =reopen} starts the saved world again and checks what survived. {@code =crew} flies
- * two vulnerable survival players in a world of its own, and {@code =seats} leaves and rejoins in every original vehicle.
+ * two vulnerable survival players in a world of its own, {@code =seats} leaves and rejoins in every original vehicle,
+ * and {@code =faults} checks what goes wrong around the helm.
  */
 @Mod("starbridgestationvoyageqa")
 public final class StationVoyageQa {
@@ -26,6 +27,7 @@ public final class StationVoyageQa {
     private final StationFlight flight = new StationFlight(proof);
     private final CrewVoyage crew = new CrewVoyage(proof);
     private final SeatCheck seats = new SeatCheck(proof);
+    private final HelmFaults faults = new HelmFaults(proof);
     private boolean done;
 
     public StationVoyageQa() {
@@ -42,6 +44,7 @@ public final class StationVoyageQa {
                 case "fly" -> flight.tick(server);
                 case "crew" -> crew.tick(server);
                 case "seats" -> seats.tick(server);
+                case "faults" -> faults.tick(server);
                 default -> SavedStation.check(server, proof);
             };
             if (passed) finish(server, null);

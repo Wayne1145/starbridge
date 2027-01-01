@@ -140,16 +140,20 @@ public final class StationLink {
         long now = level.getGameTime();
         Long last = BOUND.get(core.id());
         if (last != null && now - last < REBIND_TICKS && OrbitModule.cabinBounds(core).isPresent()) return;
-        var hull = hull(level, core.getBlockPos());
+        var hull = hull(level, core.getBlockPos(), OrbitModule.cabinBounds(core).orElse(null));
         OrbitModule.bindCabin(core, new BlockPos(hull.minX(), hull.minY(), hull.minZ()),
                 new BlockPos(hull.maxX(), hull.maxY(), hull.maxZ()));
         BOUND.put(core.id(), now);
     }
 
-    /** Blocks connected to the helm, within {@link #MAX_SPAN} of it and loaded chunks. */
-    static StorageBounds hull(ServerLevel level, BlockPos start) {
+    /**
+     * Blocks connected to the helm, within {@link #MAX_SPAN} of it and loaded chunks. Where the station goes on in
+     * chunks that are not loaded, it reaches at least as far as it was {@code known} to.
+     */
+    static StorageBounds hull(ServerLevel level, BlockPos start, StorageBounds known) {
         int half = MAX_SPAN / 2 - 1;
         int minX = start.getX(), minY = start.getY(), minZ = start.getZ(), maxX = minX, maxY = minY, maxZ = minZ;
+        boolean cut = false;
         var seen = new HashSet<Long>();
         var open = new ArrayDeque<BlockPos>();
         open.add(start);
@@ -161,14 +165,17 @@ public final class StationLink {
             for (Direction side : Direction.values()) {
                 BlockPos next = at.relative(side);
                 if (Math.abs(next.getX() - start.getX()) > half || Math.abs(next.getZ() - start.getZ()) > half
-                        || Math.abs(next.getY() - start.getY()) > half || level.isOutsideBuildHeight(next)
-                        || !level.isLoaded(next) || !seen.add(next.asLong())) continue;
+                        || Math.abs(next.getY() - start.getY()) > half || level.isOutsideBuildHeight(next)) continue;
+                if (!level.isLoaded(next)) { cut = true; continue; }
+                if (!seen.add(next.asLong())) continue;
                 if (!level.getBlockState(next).isAir()) open.add(next);
             }
         }
         // Headroom above the deck, so crew standing on the top floor count as aboard.
         maxY = Math.min(level.getMaxBuildHeight() - 1, Math.min(maxY + 3, start.getY() + half));
-        return new StorageBounds(minX, minY, minZ, maxX, maxY, maxZ);
+        if (!cut || known == null) return new StorageBounds(minX, minY, minZ, maxX, maxY, maxZ);
+        return new StorageBounds(Math.min(minX, known.minX()), Math.min(minY, known.minY()), Math.min(minZ, known.minZ()),
+                Math.max(maxX, known.maxX()), Math.max(maxY, known.maxY()), Math.max(maxZ, known.maxZ()));
     }
 
     /** Puts the station into orbit of {@code target} at once, through Advanced Rocketry's own station manager. */

@@ -27,7 +27,9 @@ public final class ShipRatings {
     private static final int BLOCKS_PER_TICK = 4_096;
     /** Hulls up to this many cells (e.g. 64×32×32) are measured at once instead of over several ticks. */
     static final int SYNC_CELLS = 65_536;
-    private static final ResourceLocation MOTOR = new ResourceLocation("advancedrocketry", "rocketmotor");
+    /** The plain and the advanced motor. */
+    private static final java.util.Set<ResourceLocation> MOTORS = java.util.Set.of(
+            new ResourceLocation("advancedrocketry", "rocketmotor"), new ResourceLocation("advancedrocketry", "tile.advrocket"));
     private static final ResourceLocation TANK = new ResourceLocation("advancedrocketry", "fueltank");
     private static final ResourceLocation SEAT = new ResourceLocation("advancedrocketry", "seat");
     private static final ResourceLocation GUIDANCE = new ResourceLocation("advancedrocketry", "tile.guidancecomputer");
@@ -162,7 +164,7 @@ public final class ShipRatings {
                 if (state.isAir()) continue;
                 hull++;
                 var id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
-                if (MOTOR.equals(id)) engines++;
+                if (MOTORS.contains(id)) engines++;
                 else if (TANK.equals(id)) tanks++;
                 else if (SEAT.equals(id)) seats++;
                 else if (GUIDANCE.equals(id)) guidance = true;

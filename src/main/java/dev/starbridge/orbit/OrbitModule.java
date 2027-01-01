@@ -318,6 +318,16 @@ public final class OrbitModule {
     }
 
     public static void open(ServerPlayer player, ShipCoreBlockEntity core) {
+        requirePilot(player, core);
+        var left = leg(core);
+        if (left != null && !left.captain.equals(player.getUUID())) {
+            var server = level(core).getServer();
+            var captain = server.getPlayerList().getPlayer(left.captain);
+            if (captain == null || !core.authorized(captain) || !aboard(captain, core)) {
+                left.captain = player.getUUID();
+                OrbitLedger.get(server).setDirty();
+            }
+        }
         var flight = supervised(player, core);
         if (flight.suspended) flight.issuer = HelmIssuer.HELM;
         flight.suspended = false;
@@ -528,7 +538,8 @@ public final class OrbitModule {
     public static void complete(MinecraftServer server, UUID id) {
         var ledger = OrbitLedger.get(server);
         ledger.legs.remove(id);
-        ledger.cabins.remove(id);
+        // A station keeps its extent: its far end may not be loaded when the helm next asks for it.
+        if (CoreRegistry.find(id).filter(StationLink::onStation).isEmpty()) ledger.cabins.remove(id);
         ledger.setDirty();
         LandingControl.dismiss(id);
         consoles.remove(id);
@@ -547,6 +558,10 @@ public final class OrbitModule {
             var core = CoreRegistry.find(flight.id).orElse(null);
             var pilot = server.getPlayerList().getPlayer(flight.captain);
             var console = consoles.get(flight.id);
+            if (core == null && server.getTickCount() % 20 == 0 && helmGone(server, ledger, flight.id)) {
+                complete(server, flight.id);
+                continue;
+            }
             if (core == null || pilot == null || !core.authorized(pilot) || !aboard(pilot, core)) {
                 if (pilot != null && core != null && console != null)
                     OrbitWire.send(
@@ -621,6 +636,16 @@ public final class OrbitModule {
         }
     }
 
+    /** The station helm that began this voyage was broken, so nobody can end it any more. */
+    private static boolean helmGone(MinecraftServer server, OrbitLedger ledger, UUID id) {
+        var cabin = ledger.cabins.get(id);
+        if (cabin == null) return false;
+        var level = server.getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION,
+                new net.minecraft.resources.ResourceLocation(cabin.dimension())));
+        return level != null && StationLink.inSpace(level) && level.isLoaded(cabin.core())
+                && !(level.getBlockEntity(cabin.core()) instanceof ShipCoreBlockEntity helm && helm.id().equals(id));
+    }
+
     private static final Map<String, List<OrbitEvents.Debris>> DEBRIS = new HashMap<>();
     private static final net.minecraft.resources.ResourceLocation DISTRESS_LOOT =
             new net.minecraft.resources.ResourceLocation("starbridge", "orbit/distress");
@@ -686,7 +711,8 @@ public final class OrbitModule {
         var chart = OriginalStarMap.ports(server);
         var from = chart.get(flight.from);
         var to = chart.get(flight.to);
-        if (from != null && to != null) flight.reserve = protectedEnergy(from, to, flight.costFactor);
+        // Only the fare: a ship on its way home holds nothing back for another departure and could not turn around.
+        if (from != null && to != null) flight.reserve = DriveEconomy.fare(from.fareTo(to), flight.costFactor);
         LandingControl.dismiss(flight.id);
         if (console != null) {
             console.goAround = null;
@@ -762,13 +788,14 @@ public final class OrbitModule {
     }
 
     private static net.minecraft.world.item.ItemStack insert(net.minecraft.world.Container container, net.minecraft.world.item.ItemStack stack) {
+        int limit = Math.min(container.getMaxStackSize(), stack.getMaxStackSize());
         for (int slot = 0; slot < container.getContainerSize() && !stack.isEmpty(); slot++) {
+            if (!container.canPlaceItem(slot, stack)) continue;
             var present = container.getItem(slot);
             if (present.isEmpty()) {
-                container.setItem(slot, stack.copy());
-                stack = net.minecraft.world.item.ItemStack.EMPTY;
-            } else if (net.minecraft.world.item.ItemStack.isSameItemSameTags(present, stack) && present.getCount() < present.getMaxStackSize()) {
-                int moved = Math.min(stack.getCount(), present.getMaxStackSize() - present.getCount());
+                container.setItem(slot, stack.split(limit));
+            } else if (net.minecraft.world.item.ItemStack.isSameItemSameTags(present, stack) && present.getCount() < limit) {
+                int moved = Math.min(stack.getCount(), limit - present.getCount());
                 present.grow(moved);
                 stack = stack.copyWithCount(stack.getCount() - moved);
             }

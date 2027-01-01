@@ -35,11 +35,13 @@ public final class CabinPressure {
     private CabinPressure() {}
     public static void clear() { LOADED.clear(); }
 
-    /** Full Galacticraft oxygen tanks: item id to oxygen they hold when full (their max damage). */
+    /** Galacticraft oxygen tanks: item id to the damage of an empty one. */
     public static final java.util.Map<net.minecraft.resources.ResourceLocation, Integer> OXYGEN_TANKS = java.util.Map.of(
-            new net.minecraft.resources.ResourceLocation("galacticraftcore", "item.oxygentanklightfull"), 90,
-            new net.minecraft.resources.ResourceLocation("galacticraftcore", "item.oxygentankmedfull"), 180,
-            new net.minecraft.resources.ResourceLocation("galacticraftcore", "item.oxygentankheavyfull"), 270);
+            new net.minecraft.resources.ResourceLocation("galacticraftcore", "item.oxygentanklightfull"), 900,
+            new net.minecraft.resources.ResourceLocation("galacticraftcore", "item.oxygentankmedfull"), 1_800,
+            new net.minecraft.resources.ResourceLocation("galacticraftcore", "item.oxygentankheavyfull"), 2_700);
+    /** Damage a tank takes for one person-second, so a full light tank lasts 90 seconds. */
+    static final int TANK_DAMAGE = 10;
     /** An Advanced Rocketry liquid-oxygen bucket; the empty bucket is returned. */
     public static final net.minecraft.resources.ResourceLocation LIQUID_OXYGEN = new net.minecraft.resources.ResourceLocation("advancedrocketry", "item.bucketoxygen");
     static final int LIQUID_OXYGEN_CHARGE = 240;
@@ -49,7 +51,7 @@ public final class CabinPressure {
         if (stack.is(ContentModule.OXYGEN_CANISTER.get())) return true;
         var id = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem());
         Integer tank = OXYGEN_TANKS.get(id);
-        return LIQUID_OXYGEN.equals(id) || (tank != null && tankDamage(stack) < tank);
+        return LIQUID_OXYGEN.equals(id) || (tank != null && tank - tankDamage(stack) >= TANK_DAMAGE);
     }
 
     /** Retrofit keeps 1.7 item damage as {@code LegacyMeta}; fall back to modern damage. */
@@ -126,10 +128,10 @@ public final class CabinPressure {
             Integer tank = OXYGEN_TANKS.get(id);
             if (tank != null) {
                 // Original 1.7 tanks keep their remaining oxygen as item damage; draw only what fits.
-                int used = tankDamage(stack), take = Math.min(tank - used, CAPACITY - charge);
+                int used = tankDamage(stack), take = Math.min((tank - used) / TANK_DAMAGE, CAPACITY - charge);
                 if (take <= 0) return false;
                 charge += take;
-                if (!creative) setTankDamage(stack, used + take);
+                if (!creative) setTankDamage(stack, used + take * TANK_DAMAGE);
                 setChanged();
                 return true;
             }

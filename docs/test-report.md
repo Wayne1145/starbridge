@@ -1,5 +1,22 @@
 # Verification log
 
+## 2027-01-01 · Faults around the helm
+
+`qa/station-voyage/run.py --faults` is new. It ran on the local dedicated server with GalaxySpace and without Valkyrien Skies, first with the mod as merged in `4ffe916`, where nine checks failed, and then with the fixes, where the same steps passed:
+
+- The owner of a station could not take the helm back from an operator who had left the game during a voyage.
+- A station wrecked on its way home from Mars turned around and then stood still for lack of energy.
+- The fare counted from the port of departure although the station had been moved meanwhile: 60,000 instead of 160,000 FE.
+- Distress cargo went into the fuel and result slots of a furnace.
+- A full heavy Galacticraft oxygen tank gave 270 seconds but lost only a tenth of its content and was refused afterwards; a half-full tank was refused outright.
+- Advanced Rocketry's advanced motor did not count as an engine. It counts as one now, although its thrust is five times that of the plain motor.
+- The voyage of a broken helm never ended.
+- The helm's store fell from 6,000,000 to 2,000,000 FE when the fuel tanks, 140 blocks away, were not loaded.
+
+`--crew`, the single-pilot voyage and the check after a restart were repeated with the same build and passed, as did the 141 unit tests.
+
+Not covered: the graphical client. Hosted runs were left out on purpose, so how the new message at the helm looks was not seen.
+
 ## 2027-01-01 · Two survival players, a reopened save, and leaving the game in a seat
 
 **Graphical client.** Hosted run [`53096384117`](https://github.com/Wayne1145/starbridge/actions/runs/53096384117) (`e51f406`) passed the `creative-flight` journey; the build of the same commit is [`53096380431`](https://github.com/Wayne1145/starbridge/actions/runs/53096380431). After Mars the journey now does more:

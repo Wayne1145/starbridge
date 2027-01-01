@@ -34,6 +34,7 @@ def main():
     parser.add_argument('--limit', type=int, default=900, help='seconds per server start')
     parser.add_argument('--crew', action='store_true', help='fly the survival crew instead')
     parser.add_argument('--seats', action='store_true', help='only leave and rejoin the game in every Galacticraft vehicle')
+    parser.add_argument('--faults', action='store_true', help='only check what goes wrong around the helm')
     options = parser.parse_args()
     if options.run.exists():
         raise SystemExit(f'{options.run} already exists')
@@ -48,7 +49,7 @@ def main():
     settings = options.run / 'server.properties'
     text = re.sub(r'(?m)^server-ip=.*$', 'server-ip=127.0.0.1', settings.read_text(encoding='utf-8'))
     settings.write_text(text, encoding='utf-8')
-    for mode in ('crew',) if options.crew else ('seats',) if options.seats else ('fly', 'reopen'):
+    for mode in ('crew',) if options.crew else ('seats',) if options.seats else ('faults',) if options.faults else ('fly', 'reopen'):
         start(options.run, options.java, options.heap, mode, options.limit)
 
 

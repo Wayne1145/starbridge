@@ -38,7 +38,9 @@ final class OrbitLedger extends SavedData {
     }
 
     static final class Leg {
-        final UUID id, captain;
+        final UUID id;
+        /** Changes when somebody else with access to the helm takes over from an absent captain. */
+        UUID captain;
         /** Swapped only by an emergency return, which turns the ship back to its port of departure. */
         String from, to;
         OrbitalFlight.Pose pose;

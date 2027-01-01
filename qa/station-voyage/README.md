@@ -28,6 +28,7 @@ Valkyrien Skies 给每个维度各建一个物理世界，全套原包约有 90 
 
 - 加 `--crew`：两名会受伤的生存玩家穿着安装说明里的装备，各带一枚火箭同乘一座空间站，飞月球和火星。途中有人离线重进，有人留在月面，有人在降落途中退出。本机约 12 分钟。
 - 加 `--seats`：坐在每种 Galacticraft、ExtraPlanets、GalaxySpace 载具里退出再进来，核对座位、燃料和货物。约 3 分钟。
+- 加 `--faults`：舰桥附近出岔子的情况，例如驾驶员离线、完整度归零、舰桥被拆、空间站另一头没加载。约 2 分钟，会把所有不对的地方一次列完。
 
 装了 ExtraPlanets 和 GalaxySpace 时，先按[安装说明](../../docs/install-original.md)改好两项共存设置，否则 Retrofit 会跳过 GalaxySpace。
 
