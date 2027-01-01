@@ -105,7 +105,8 @@ public final class HullTransit {
 
     public static boolean isAboard(ServerPlayer player, ShipCoreBlockEntity core) {
         ServerLevel level = player.serverLevel();
-        if (core.getLevel() != level || core.isRemoved()) return false;
+        // Without Valkyrien Skies there are no such ships to be aboard.
+        if (core.getLevel() != level || core.isRemoved() || !VS.probe().available()) return false;
         return VS.inspect(level, core.getBlockPos()).map(ship -> VS.storageBoundsById(level, ship.shipId())
                 .flatMap(bounds -> toShipLocal(level, ship.shipId(), player.position()).map(local -> onDeck(level, bounds, local)))
                 .orElse(false)).orElse(false);

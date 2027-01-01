@@ -25,7 +25,7 @@ public final class DockCompatibilityTest {
         try (InputStream in=ar.getInputStream(ar.getJarEntry(name))) {original=bytes(in);}
         byte[] changed=new DockTransformer().transform(className,className,original);
         require(!Arrays.equals(original,changed),className+" was unchanged");
-        final int[] calls=new int[9];
+        final int[] calls=new int[10];
         ClassNode whole=new ClassNode();
         new ClassReader(changed).accept(whole,0);
         for(Object method:whole.methods) new Analyzer(new BasicInterpreter()).analyze(whole.name,(MethodNode)method);
@@ -39,6 +39,7 @@ public final class DockCompatibilityTest {
                     if(!owner.equals("dev/starbridge/legacydock/DockBridge"))return;
                     if(name.equals("sameSystem"))calls[4]++;
                     if(name.equals("shown"))calls[6]++;
+                    if(n.equals("isImmune")&&name.equals("needsNoAir"))calls[9]++;
                     if(name.equals("orbited"))calls[7]++;
                     if(name.equals("scanLimit"))calls[0]++;
                     if(name.equals("readAxis"))calls[1]++;
@@ -47,12 +48,13 @@ public final class DockCompatibilityTest {
                 }
             };}
         },0);
-        int[] expected=className.endsWith("StorageChunk")?new int[]{0,3,3,1,0,0,0,0,0}
-            :className.endsWith("EntityRocket")?new int[]{0,0,0,0,1,2,1,0,0}
-            :className.endsWith("SpaceObject")?new int[]{0,0,0,0,0,0,1,0,0}
-            :className.endsWith("RenderPlanetarySky")?new int[]{0,0,0,0,0,0,3,2,0}
-            :className.endsWith("RendererRocket")?new int[]{0,0,0,0,0,0,0,0,1}
-            :className.endsWith("DimensionManager")?new int[9]:new int[]{6,0,0,0,0,0,0,0,0};
+        int[] expected=className.endsWith("StorageChunk")?new int[]{0,3,3,1,0,0,0,0,0,0}
+            :className.endsWith("EntityRocket")?new int[]{0,0,0,0,1,2,1,0,0,0}
+            :className.endsWith("SpaceObject")?new int[]{0,0,0,0,0,0,1,0,0,0}
+            :className.endsWith("RenderPlanetarySky")?new int[]{0,0,0,0,0,0,3,2,0,0}
+            :className.endsWith("RendererRocket")?new int[]{0,0,0,0,0,0,0,0,1,0}
+            :className.endsWith("AtmosphereNeedsSuit")?new int[]{0,0,0,0,0,0,0,0,0,1}
+            :className.endsWith("DimensionManager")?new int[10]:new int[]{6,0,0,0,0,0,0,0,0,0};
         require(Arrays.equals(calls,expected),"wrong calls: "+Arrays.toString(calls));
     }
     private static byte[] bytes(InputStream in)throws Exception {
@@ -67,6 +69,7 @@ public final class DockCompatibilityTest {
             checkOriginalClass(ar,"zmaster587.advancedRocketry.stations.SpaceObject");
             checkOriginalClass(ar,"zmaster587.advancedRocketry.client.render.planet.RenderPlanetarySky");
             checkOriginalClass(ar,"zmaster587.advancedRocketry.client.render.RendererRocket");
+            checkOriginalClass(ar,"zmaster587.advancedRocketry.atmosphere.AtmosphereNeedsSuit");
         }
         for(String jupiter:new String[]{"Jupiter","JupiterEP"})
             require(DockBridge.look(jupiter).equals("GASGIANTBROWN"),jupiter+" looks like "+DockBridge.look(jupiter));
@@ -79,6 +82,6 @@ public final class DockCompatibilityTest {
         DockBridge.checkSize(300,18,41);DockBridge.checkSize(35,12,200);
         try{DockBridge.checkSize(300,64,300);throw new AssertionError("excessive volume");}catch(IllegalArgumentException expected){}
         try{DockBridge.readAxis(Unpooled.wrappedBuffer(new byte[]{0,1,45}));throw new AssertionError("dimension exceeds dock");}catch(IllegalArgumentException expected){}
-        System.out.println("Verified seven original AR 1.4.0-32 classes and ten wire axis sizes from 1 through 300");
+        System.out.println("Verified eight original AR 1.4.0-32 classes and ten wire axis sizes from 1 through 300");
     }
 }

@@ -108,6 +108,7 @@ final class HelmFaults {
                 rescue();
                 tanks();
                 engines();
+                move();
                 next(Step.GHOST, server);
             }
             case GHOST -> { // A second helm is broken during its voyage.
@@ -243,6 +244,38 @@ final class HelmFaults {
         require(plain == before + 3, "Plain motors not counted: " + before + " -> " + plain);
         int advanced = motors(motor);
         check("advanced motors count", advanced == plain, before + " without, " + plain + " plain, " + advanced + " advanced");
+    }
+
+    /** A second helm is calibrated with a schematic and a rocket, mined and put down again. */
+    private void move() throws Exception {
+        var at = station.helm().south(3);
+        space.setBlockAndUpdate(at, Starbridge.SHIP_CORE.get().defaultBlockState());
+        var helm = (ShipCoreBlockEntity) space.getBlockEntity(at);
+        helm.setOwner(captain.getUUID());
+        helm.register();
+        TestStation.charge(helm);
+        var examples = dev.starbridge.compat.galacticraft.OriginalNavigationTech.examples();
+        var rocket = examples.stream().filter(s -> s.rocket() && s.tier() == 3).findFirst().orElseThrow().stack();
+        require(helm.learnFromCarried(rocket, false) == ShipCoreBlockEntity.Proof.LEARNED, "The rocket does not calibrate the helm");
+        int energy = helm.energy();
+        captain.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE));
+        require(captain.gameMode.destroyBlock(at), "The helm was not mined");
+        var drops = space.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(3));
+        require(drops.size() == 1, "Dropped " + drops);
+        var item = drops.get(0).getItem().copy();
+        drops.get(0).discard();
+        captain.setItemInHand(InteractionHand.MAIN_HAND, item);
+        var onto = at.below();
+        captain.gameMode.useItemOn(captain, space, item, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(onto).add(0, .5, 0), Direction.UP, onto, false));
+        require(space.getBlockEntity(at) instanceof ShipCoreBlockEntity, "The helm was not put down");
+        var again = (ShipCoreBlockEntity) space.getBlockEntity(at);
+        again.register();
+        check("a helm keeps its calibration and energy when it is moved", again.navigationTier() == 3 && again.energy() == energy
+                        && !ShipCoreBlockEntity.boundElsewhere(rocket, again.id()) && captain.getUUID().equals(again.owner()),
+                "tier " + again.navigationTier() + ", energy " + again.energy() + " of " + energy
+                        + ", rocket refused " + ShipCoreBlockEntity.boundElsewhere(rocket, again.id()) + ", item " + item.getTag());
+        space.removeBlock(at, false);
     }
 
     private int motors(Block block) throws Exception {

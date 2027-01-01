@@ -1,5 +1,32 @@
 # Verification log
 
+## 2027-01-01 · Everything at the helms in random order, a moved helm, and the monsters of the Moon
+
+`qa/station-voyage/run.py --storm` is new. Three players press everything at three helms on two stations in a fixed random order, with landings in between, and the server then stops on the way to Mars and carries on after a restart. Local dedicated server, GalaxySpace, no Valkyrien Skies.
+
+- **Found by it:** without Valkyrien Skies, "near-ground flight" and a calibration away from the helm threw out of the packet handler, so the player got no answer. With the fix the same order of actions throws nothing.
+- **Found by reading, then reproduced with a new check in `--faults`:** a helm that was mined and put down again came back with navigation tier 1 instead of 3 and 0 instead of 2,000,000 FE, and refused the rocket that had calibrated it. With the fix the same steps keep all three.
+- **Found in the crew voyage, whose server kept falling behind:** hundreds of monster drops on the Moon. Advanced Rocketry hurts every creature without a suit in a vacuum, including Galacticraft's monsters that are marked as needing no air, and it takes over the air of Galacticraft's worlds by default. `--monsters` is new and runs the same scene for 1,200 ticks with nobody near the ground:
+
+| Companion jar | Monsters that appeared | Died | Items on the ground |
+|---|---|---|---|
+| before | 258 | 188 | 144 |
+| with the fix | 90 | 0 | 0 |
+
+Results on a local dedicated server, each from a fresh world:
+
+| Check | Companion jar | Result |
+|---|---|---|
+| `--storm`: 21 departures, 6 arrivals, then a stop on the way to Mars and a restart | before | Passed |
+| `--faults`, with the moved helm | before | Passed |
+| `--monsters` | with the fix | Passed; fails with the one before |
+| `--crew`: two survival players to the Moon and Mars | with the fix | Passed, both at full health, no item left on the Moon |
+| Solo voyage to the Moon, home and Mars, then a restart | with the fix | Passed |
+| `--seats`: leaving and rejoining in every original vehicle | with the fix | Passed |
+| 141 unit tests | | Passed |
+
+The companion jar's only change is the air rule, so the first two were not repeated with it. After the restart on the way to Mars the energy may differ by up to 20 FE, because the ship flies on for a moment before the server stops. Not covered: real players, graphical clients, Valkyrien Skies, and the monsters of worlds other than the Moon.
+
 ## 2027-01-01 · Faults around the helm
 
 `qa/station-voyage/run.py --faults` is new. It ran on the local dedicated server with GalaxySpace and without Valkyrien Skies, first with the mod as merged in `4ffe916`, where nine checks failed, and then with the fixes, where the same steps passed:
