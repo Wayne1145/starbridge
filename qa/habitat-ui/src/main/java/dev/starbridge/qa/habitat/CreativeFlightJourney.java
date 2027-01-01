@@ -223,16 +223,13 @@ public final class CreativeFlightJourney {
                 KeyMapping.set(mc.options.keyJump.getKey(), age >= 18 && age < 24);
                 if (p.isPassenger() && p.getY() > 197) gcFlew = true;
                 if (sc != null && sc.getClass().getName().equals("retrofit.forge.client.LegacyPlainScreen")) {
-                    selectMoon(sc);
-                    next(Step.GC_SELECT, ticks, 12);
+                    next(Step.GC_SELECT, ticks, 60);
                 }
             }
             case GC_SELECT -> {
                 if (sc != null && sc.getClass().getName().equals("retrofit.forge.client.LegacyPlainScreen")) {
-                    shoot(mc, "galacticraft-destination");
-                    sc.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
-                    HabitatClient.log("Pressed Enter in the original Galacticraft destination screen");
-                    next(Step.GC_LAND, ticks, 6);
+                    flyToMoon(mc, sc, age);
+                    if (age >= 160) next(Step.GC_LAND, ticks, 6);
                 }
             }
             case GC_LAND -> {
@@ -408,24 +405,43 @@ public final class CreativeFlightJourney {
                 && (stack.getTag() == null ? 0 : stack.getTag().getInt("LegacyMeta")) == meta;
     }
 
-    private static void selectMoon(net.minecraft.client.gui.screens.Screen screen) throws Exception {
+    /** Clicks the Earth, then the Moon below it, then the launch button, as they are listed on the original map. */
+    private static void flyToMoon(Minecraft mc, Screen screen, int age) throws Exception {
         var unwrap = screen.getClass().getDeclaredMethod("legacyScreen");
         unwrap.setAccessible(true);
         var legacy = unwrap.invoke(screen);
-        var type = legacy.getClass();
-        var chart = type.getClassLoader().loadClass("micdoodle8.mods.galacticraft.core.client.gui.screen.GuiCelestialSelection");
-        if (!chart.isInstance(legacy)) throw new IllegalStateException("Unexpected native flight screen: " + type);
-        var moon = type.getClassLoader().loadClass("micdoodle8.mods.galacticraft.core.GalacticraftCore").getField("moonMoon").get(null);
-        var reachable = (java.util.Collection<?>) chart.getField("possibleBodies").get(legacy);
-        if (type.getName().equals("galaxyspace.core.client.gui.screen.GSGuiCelestialSelection")) {
-            var expanded = (java.util.Collection<?>) type.getField("possibleBodiesGS").get(legacy);
-            if (expanded != null && expanded.contains(moon)) reachable = expanded;
-        }
-        if (reachable == null || !reachable.contains(moon))
-            throw new IllegalStateException("The original Galacticraft map does not offer the Moon");
-        // Highlight the original Moon before the chart handles its Enter action.
-        var selected = chart.getDeclaredField("selectedBody");
-        selected.setAccessible(true);
-        selected.set(legacy, moon);
+        var loader = legacy.getClass().getClassLoader();
+        var chart = loader.loadClass("micdoodle8.mods.galacticraft.core.client.gui.screen.GuiCelestialSelection");
+        if (!chart.isInstance(legacy)) throw new IllegalStateException("Unexpected native flight screen: " + legacy.getClass());
+        var bodies = loader.loadClass("micdoodle8.mods.galacticraft.core.GalacticraftCore");
+        Object earth = bodies.getField("planetOverworld").get(null), moon = bodies.getField("moonMoon").get(null);
+        int edge = (int) field(chart, "BORDER_WIDTH", null) + (int) field(chart, "BORDER_EDGE_WIDTH", null);
+        int row = listed(chart, legacy, field(chart, "selectedParent", legacy), earth);
+        if (age == 60) click(screen, edge + 30, edge + 56 + 14 * row);
+        if (age == 100) click(screen, edge + 30, edge + 56 + 14 * (row + 1 + listed(chart, legacy, earth, moon)));
+        if (age != 160) return;
+        if (field(chart, "selectedBody", legacy) != moon) throw new IllegalStateException("The clicks on the original map did not select the Moon");
+        HabitatClient.log("Clicked the Moon on the original Galacticraft map");
+        shoot(mc, "galacticraft-destination");
+        click(screen, screen.width - edge - 40, edge + 6);
+    }
+
+    private static int listed(Class<?> chart, Object legacy, Object parent, Object body) throws ReflectiveOperationException {
+        var children = chart.getDeclaredMethod("getChildren", Object.class);
+        children.setAccessible(true);
+        int row = ((List<?>) children.invoke(legacy, parent)).indexOf(body);
+        if (row < 0) throw new IllegalStateException(body + " is not on the original map below " + parent);
+        return row;
+    }
+
+    private static Object field(Class<?> type, String name, Object of) throws ReflectiveOperationException {
+        var field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(of);
+    }
+
+    private static void click(Screen screen, int x, int y) {
+        screen.mouseClicked(x, y, 0);
+        screen.mouseReleased(x, y, 0);
     }
 }

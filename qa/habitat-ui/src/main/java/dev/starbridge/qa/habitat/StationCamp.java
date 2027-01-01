@@ -128,6 +128,7 @@ public final class StationCamp {
         if (leg.landed.isEmpty() && pilot.level().dimension().equals(port.dimension())) {
             NativeRocket.require(Math.abs(rocket.getX() - leg.landing.getX() - .5) < 2 && Math.abs(rocket.getZ() - leg.landing.getZ() - .5) < 2,
                     "The rocket landed at " + rocket.position() + " instead of " + leg.landing);
+            NativeRocket.requireInSeat(rocket, pilot);
             NativeRocket.refuel(rocket);
             leg.landed = text(rocket.position());
         } else if (!leg.landed.isEmpty() && leg.returned.isEmpty() && pilot.level() == space) {

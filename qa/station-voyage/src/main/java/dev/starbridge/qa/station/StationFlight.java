@@ -324,6 +324,7 @@ final class StationFlight {
         require(Math.abs(landed.getX() - landing.getX() - .5) < 2 && Math.abs(landed.getZ() - landing.getZ() - .5) < 2
                 && landed.getY() < landing.getY() + 2 && landed.getY() > landing.getY() - 10,
                 "The rocket landed at " + landed.position() + " instead of " + landing);
+        NativeRocket.requireInSeat(landed, pilot);
         NativeRocket.refuel(landed);
         NativeRocket.launch(landed);
         return true;

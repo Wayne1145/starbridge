@@ -43,6 +43,7 @@ public final class NativeRocket {
         put(level, pad.offset(0, 1, 0), "rocketmotor");
         put(level, pad.offset(0, 2, 1), "fueltank");
         for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z += 2) put(level, pad.offset(x, 3, z), "fueltank");
+        put(level, pad.offset(0, 4, 0), "fueltank"); // Above the seat, so that the seat is not at three quarters of the height.
 
         Object tile = call(level.getBlockEntity(console), "legacyTile");
         Object world = LegacyContract.invoke(LEGACY_WORLD, null, level);
@@ -96,6 +97,11 @@ public final class NativeRocket {
         byte click = (byte) Arrays.stream(packets).map(String::valueOf).toList().indexOf("SENDINTERACT");
         pilot.interactOn(entity, InteractionHand.MAIN_HAND);
         call(original(entity), "useNetworkData", rider, null, click, null);
+    }
+
+    /** The seat is the third block up; the original puts its pilot a quarter of a block below the seat's floor. */
+    public static void requireInSeat(Entity entity, ServerPlayer pilot) {
+        require(Math.abs(pilot.getY() - entity.getY() - 1.75) < .05, "The pilot sits at " + pilot.position() + " in the rocket at " + entity.position());
     }
 
     public static void launch(Entity entity) throws ReflectiveOperationException {

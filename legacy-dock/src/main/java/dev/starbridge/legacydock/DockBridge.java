@@ -3,6 +3,9 @@ package dev.starbridge.legacydock;
 import io.netty.buffer.ByteBuf;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Kept free of game class references so the two Forge runtimes remain isolated. */
 public final class DockBridge {
@@ -10,6 +13,7 @@ public final class DockBridge {
     private DockBridge() {}
     private static volatile Field monitor;
     private static volatile Method blockAt;
+    private static final Map<Integer,Object> shown=new ConcurrentHashMap<>();
     public static int scanLimit(Object world, int x, int y, int z) {
         if (world == null) return 16;
         try {
@@ -32,6 +36,51 @@ public final class DockBridge {
         try {
             return (Boolean)worlds.getClass().getMethod("areDimensionsInSamePlanetMoonSystem",int.class,int.class).invoke(worlds,target,from);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException("Cannot compare Advanced Rocketry worlds",e); }
+    }
+    /** The world a station or moon circles, as it should look from there. */
+    public static Object orbited(Object body) {
+        try {
+            int world=(Integer)body.getClass().getMethod("getParentPlanet").invoke(body);
+            if(world==-1) return null;
+            Class<?> worlds=Class.forName("zmaster587.advancedRocketry.dimension.DimensionManager",false,body.getClass().getClassLoader());
+            return shown(worlds.getMethod("getInstance").invoke(null),world);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException("Cannot read an Advanced Rocketry orbit",e); }
+    }
+    /**
+     * Advanced Rocketry's entry for a world. It answers the Earth for worlds it does not list; those that Galacticraft
+     * knows get an entry of their own, with Galacticraft's name for them.
+     */
+    public static Object shown(Object worlds,int world) {
+        try {
+            Object listed=worlds.getClass().getMethod("getDimensionProperties",int.class).invoke(worlds,world);
+            if(world==0||world==Integer.MIN_VALUE||(Boolean)worlds.getClass().getMethod("isDimensionCreated",int.class).invoke(worlds,world)) return listed;
+            Object known=shown.get(world);
+            if(known!=null) return known;
+            ClassLoader loader=worlds.getClass().getClassLoader();
+            Class<?> registry;
+            try { registry=Class.forName("micdoodle8.mods.galacticraft.api.galaxies.GalaxyRegistry",true,loader); }
+            catch (ClassNotFoundException alone) { return listed; }
+            Object body=registry.getMethod("getCelestialBodyFromDimensionID",int.class).invoke(null,world);
+            if(body==null) return listed;
+            Object entry=listed.getClass().getConstructor(int.class).newInstance(world);
+            entry.getClass().getMethod("setName",String.class).invoke(entry,body.getClass().getMethod("getLocalizedName").invoke(body));
+            entry.getClass().getField("customIcon").set(entry,look((String)body.getClass().getMethod("getName").invoke(body)));
+            entry.getClass().getMethod("setAtmosphereDensityDirect",int.class).invoke(entry,0);
+            shown.put(world,entry);
+            return entry;
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException("Cannot describe world "+world,e); }
+    }
+    /** The closest of Advanced Rocketry's own planet pictures. Most other worlds are bare rock, like the Moon. */
+    static String look(String body) {
+        switch(body.toLowerCase(Locale.ROOT)) {
+            case "mars": return "MARSLIKE";
+            case "venus": case "io": return "VENUSIAN";
+            case "jupiter": case "saturn": return "GASGIANTBROWN";
+            case "uranus": case "neptune": return "GASGIANTBLUE";
+            case "titan": return "DESERT";
+            case "europa": case "enceladus": case "triton": case "pluto": return "ICEWORLD";
+            default: return "MOON";
+        }
     }
     /** Original packets for small rockets retain the one-byte layout. Each longer axis uses an extension marker. */
     public static ByteBuf writeAxis(ByteBuf out,int length) {

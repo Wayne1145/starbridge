@@ -7,6 +7,10 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.jar.JarFile;
 import org.objectweb.asm.*;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.analysis.Analyzer;
+import org.objectweb.asm.tree.analysis.BasicInterpreter;
 
 /** Run against the pinned original game mod. Exercise complete byte streams with multiple hulls and boundaries. */
 public final class DockCompatibilityTest {
@@ -21,15 +25,21 @@ public final class DockCompatibilityTest {
         try (InputStream in=ar.getInputStream(ar.getJarEntry(name))) {original=bytes(in);}
         byte[] changed=new DockTransformer().transform(className,className,original);
         require(!Arrays.equals(original,changed),className+" was unchanged");
-        final int[] calls=new int[6];
+        final int[] calls=new int[9];
+        ClassNode whole=new ClassNode();
+        new ClassReader(changed).accept(whole,0);
+        for(Object method:whole.methods) new Analyzer(new BasicInterpreter()).analyze(whole.name,(MethodNode)method);
         new ClassReader(changed).accept(new ClassVisitor(Opcodes.ASM5) {
             @Override public MethodVisitor visitMethod(int a,String n,String d,String s,String[] exc){return new MethodVisitor(Opcodes.ASM5){
+                @Override public void visitInsn(int opcode){if(n.equals("func_76986_a")&&opcode==Opcodes.POP2)calls[8]++;}
                 @Override public void visitMethodInsn(int opcode,String owner,String name,String desc,boolean itf){
                     if(n.equals("launch")&&name.equals("canTravelTo"))calls[5]++;
                     if(n.equals("launch")&&name.equals("isDimensionCreated"))throw new AssertionError("launch still needs a listed world");
                     if(n.equals("loadDimensions")&&name.equals("isDimensionCreated"))throw new AssertionError("loading still moves stations");
                     if(!owner.equals("dev/starbridge/legacydock/DockBridge"))return;
                     if(name.equals("sameSystem"))calls[4]++;
+                    if(name.equals("shown"))calls[6]++;
+                    if(name.equals("orbited"))calls[7]++;
                     if(name.equals("scanLimit"))calls[0]++;
                     if(name.equals("readAxis"))calls[1]++;
                     if(name.equals("writeAxis"))calls[2]++;
@@ -37,9 +47,12 @@ public final class DockCompatibilityTest {
                 }
             };}
         },0);
-        int[] expected=className.endsWith("StorageChunk")?new int[]{0,3,3,1,0,0}
-            :className.endsWith("EntityRocket")?new int[]{0,0,0,0,1,2}
-            :className.endsWith("DimensionManager")?new int[6]:new int[]{6,0,0,0,0,0};
+        int[] expected=className.endsWith("StorageChunk")?new int[]{0,3,3,1,0,0,0,0,0}
+            :className.endsWith("EntityRocket")?new int[]{0,0,0,0,1,2,1,0,0}
+            :className.endsWith("SpaceObject")?new int[]{0,0,0,0,0,0,1,0,0}
+            :className.endsWith("RenderPlanetarySky")?new int[]{0,0,0,0,0,0,3,2,0}
+            :className.endsWith("RendererRocket")?new int[]{0,0,0,0,0,0,0,0,1}
+            :className.endsWith("DimensionManager")?new int[9]:new int[]{6,0,0,0,0,0,0,0,0};
         require(Arrays.equals(calls,expected),"wrong calls: "+Arrays.toString(calls));
     }
     private static byte[] bytes(InputStream in)throws Exception {
@@ -51,6 +64,9 @@ public final class DockCompatibilityTest {
             checkOriginalClass(ar,"zmaster587.advancedRocketry.tile.TileRocketBuilder");checkOriginalClass(ar,"zmaster587.advancedRocketry.util.StorageChunk");
             checkOriginalClass(ar,"zmaster587.advancedRocketry.entity.EntityRocket");
             checkOriginalClass(ar,"zmaster587.advancedRocketry.dimension.DimensionManager");
+            checkOriginalClass(ar,"zmaster587.advancedRocketry.stations.SpaceObject");
+            checkOriginalClass(ar,"zmaster587.advancedRocketry.client.render.planet.RenderPlanetarySky");
+            checkOriginalClass(ar,"zmaster587.advancedRocketry.client.render.RendererRocket");
         }
         require(DockBridge.sameSystem(new Moons(),-29,-29),"a world left its own system");
         require(DockBridge.sameSystem(new Moons(),-28,0)&&!DockBridge.sameSystem(new Moons(),-29,0),"original answer lost");
@@ -61,6 +77,6 @@ public final class DockCompatibilityTest {
         DockBridge.checkSize(300,18,41);DockBridge.checkSize(35,12,200);
         try{DockBridge.checkSize(300,64,300);throw new AssertionError("excessive volume");}catch(IllegalArgumentException expected){}
         try{DockBridge.readAxis(Unpooled.wrappedBuffer(new byte[]{0,1,45}));throw new AssertionError("dimension exceeds dock");}catch(IllegalArgumentException expected){}
-        System.out.println("Verified four original AR 1.4.0-32 classes and ten wire axis sizes from 1 through 300");
+        System.out.println("Verified seven original AR 1.4.0-32 classes and ten wire axis sizes from 1 through 300");
     }
 }
